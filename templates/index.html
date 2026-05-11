@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; }
+        .container { display : flex; justify-content: center; align-items: center; }
+        .product { margin: 20px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; width: 200px; }
+        .product img { max-width: 100%; height: auto; }
+        .product h3 { font-size: 1.2em; margin: 5px 0; }
+        .product p { color: red;font-weight: bold; }
+        .product a { text-decoration: none; color: blue; font-size: 14px; }
+
+    </style>
+</head>
+<body>
+    <h1>Product List</h1>
+    <div class="container">
+        {% for product in products %}
+        <div class="product">
+            <img src="{{ product.img }}" alt="{{ product.title }}">
+            <h3>{{ product.title }}</h3>
+            <p>${{ product.price }}</p>
+            <a href="{{ product.link }}">View Details</a>
+        </div>
+        {% endfor %}
+    </div>
+    
+</body>
+</html>

@@ -1,0 +1,49 @@
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&family=IBM+Plex+Mono:wght@500&display=swap");
+
+:root {
+  font-family: "Be Vietnam Pro", sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #241c12;
+  background-color: #efe7db;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      circle at 15% 10%,
+      rgba(205, 170, 120, 0.35) 0,
+      transparent 32%
+    ),
+    radial-gradient(
+      circle at 88% 85%,
+      rgba(255, 236, 198, 0.8) 0,
+      transparent 28%
+    ),
+    linear-gradient(135deg, #efe7db 0%, #f7f1e7 45%, #f0e3d2 100%);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+th {
+  font-family: "IBM Plex Mono", monospace;
+}
