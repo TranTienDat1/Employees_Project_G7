@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { BarChart } from "../components/Charts";
 import DataTable from "../components/DataTable";
 import "./EmployeesPage.css";
 
@@ -15,6 +16,8 @@ function EmployeesPage({
   onEmployeeSubmit,
   onEmployeeEdit,
   onEmployeeDelete,
+  salaries,
+  attendance,
   canManage,
 }) {
   const enrichedEmployees = useMemo(() => {
@@ -56,6 +59,14 @@ function EmployeesPage({
     });
   }, [enrichedEmployees, employeeSearch]);
 
+  const departmentDistribution = useMemo(() => {
+    const counts = filteredEmployees.reduce((acc, item) => {
+      acc[item.DepartmentName] = (acc[item.DepartmentName] ?? 0) + 1;
+      return acc;
+    }, {});
+    return Object.entries(counts).map(([label, value]) => ({ label, value }));
+  }, [filteredEmployees]);
+
   const columns = [
     { key: "EmployeeID", label: "ID" },
     { key: "FullName", label: "Full Name" },
@@ -68,6 +79,13 @@ function EmployeesPage({
       render: (row) => (
         <div className="action-cell">
           <div className="action-buttons">
+            <button
+              type="button"
+              onClick={() => window.alert(employeeDetail(row, salaries, attendance))}
+              className="btn-edit"
+            >
+              View
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -231,11 +249,33 @@ function EmployeesPage({
         </div>
 
         <div className="table-section">
+          <h2 className="form-title">Department Distribution</h2>
+          <BarChart data={departmentDistribution} />
+        </div>
+
+        <div className="table-section">
           <DataTable columns={columns} rows={filteredEmployees} />
         </div>
       </div>
     </div>
   );
+}
+
+function employeeDetail(employee, salaries = [], attendance = []) {
+  const latestSalary = [...salaries]
+    .filter((item) => item.EmployeeID === employee.EmployeeID)
+    .sort((a, b) => String(b.SalaryMonth).localeCompare(String(a.SalaryMonth)))[0];
+  const latestAttendance = [...attendance]
+    .filter((item) => item.EmployeeID === employee.EmployeeID)
+    .sort((a, b) => String(b.AttendanceMonth).localeCompare(String(a.AttendanceMonth)))[0];
+  return [
+    `Employee: ${employee.FullName}`,
+    `Department: ${employee.DepartmentName}`,
+    `Position: ${employee.PositionName}`,
+    `Status: ${employee.Status}`,
+    `Latest salary: ${latestSalary?.NetSalary ?? "N/A"}`,
+    `Attendance: ${latestAttendance ? `${latestAttendance.WorkDays} work, ${latestAttendance.LeaveDays} leave, ${latestAttendance.AbsentDays} absent` : "N/A"}`,
+  ].join("\n");
 }
 
 export default EmployeesPage;

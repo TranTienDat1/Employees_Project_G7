@@ -10,20 +10,33 @@ function LoginPage({
   const [showRegister, setShowRegister] = useState(false);
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
   const [registerForm, setRegisterForm] = useState({
     username: "",
     password: "",
     role: "employee",
-    EmployeeID: enrichedEmployees?.[0]?.EmployeeID ?? 1,
+    EmployeeID: null,
   });
 
   const handleLogin = async (event) => {
     event.preventDefault();
+
+    const errors = {};
+    if (!loginForm.username.trim()) errors.username = "Username is required";
+    if (!loginForm.password.trim()) errors.password = "Password is required";
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+
     setIsSubmitting(true);
+    setFormErrors({});
+
     try {
       await onLogin(loginForm);
     } catch (error) {
-      alert("Invalid username or password!");
+      setFormErrors({ general: "Invalid username or password!" });
     } finally {
       setIsSubmitting(false);
     }
@@ -31,22 +44,30 @@ function LoginPage({
 
   const handleRegister = async (event) => {
     event.preventDefault();
-    if (!registerForm.username.trim() || !registerForm.password.trim()) {
-      alert("Please fill in all required fields!");
+
+    const errors = {};
+    if (!registerForm.username.trim()) errors.username = "Username is required";
+    if (!registerForm.password.trim()) errors.password = "Password is required";
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
       return;
     }
+
     setIsSubmitting(true);
+    setFormErrors({});
+
     try {
       await onRegister(registerForm);
       setRegisterForm({
         username: "",
         password: "",
         role: "employee",
-        EmployeeID: enrichedEmployees?.[0]?.EmployeeID ?? 1,
+        EmployeeID: null,
       });
       setShowRegister(false);
     } catch (error) {
-      alert("Cannot create account. Username may already exist.");
+      setFormErrors({ general: "Cannot create account. Username may already exist." });
     } finally {
       setIsSubmitting(false);
     }
@@ -66,33 +87,42 @@ function LoginPage({
         {!showRegister ? (
           <form className="login-form" onSubmit={handleLogin}>
             <h2>Sign In</h2>
+            {formErrors.general && (
+              <div style={{ color: "#d4441f", marginBottom: "1rem", fontSize: "0.9rem", textAlign: "center" }}>
+                {formErrors.general}
+              </div>
+            )}
             <div className="form-group">
               <label>Username</label>
               <input
                 type="text"
-                placeholder="admin, manager, or staff"
+                placeholder="Enter username"
                 value={loginForm.username}
-                onChange={(event) =>
+                onChange={(event) => {
                   setLoginForm((prev) => ({
                     ...prev,
                     username: event.target.value,
-                  }))
-                }
+                  }));
+                  setFormErrors((prev) => ({ ...prev, username: "", general: "" }));
+                }}
               />
+              {formErrors.username && <span style={{ color: "#d4441f", fontSize: "12px", marginTop: "4px", display: "block" }}>{formErrors.username}</span>}
             </div>
             <div className="form-group">
               <label>Password</label>
               <input
                 type="password"
-                placeholder="123456"
+                placeholder="Enter password"
                 value={loginForm.password}
-                onChange={(event) =>
+                onChange={(event) => {
                   setLoginForm((prev) => ({
                     ...prev,
                     password: event.target.value,
-                  }))
-                }
+                  }));
+                  setFormErrors((prev) => ({ ...prev, password: "", general: "" }));
+                }}
               />
+              {formErrors.password && <span style={{ color: "#d4441f", fontSize: "12px", marginTop: "4px", display: "block" }}>{formErrors.password}</span>}
             </div>
             <button type="submit" className="login-btn" disabled={isSubmitting}>
               {isSubmitting ? "Signing in..." : "Sign In"}
@@ -100,31 +130,37 @@ function LoginPage({
             <button
               type="button"
               className="register-link"
-              onClick={() => setShowRegister(true)}
+              onClick={() => {
+                setShowRegister(true);
+                setFormErrors({});
+              }}
             >
               No account yet? Sign up
             </button>
-
-            <div className="demo-accounts">
-              <h3>Accounts are stored in Auth DB.</h3>
-            </div>
           </form>
         ) : (
           <form className="login-form" onSubmit={handleRegister}>
             <h2>Create Account</h2>
+            {formErrors.general && (
+              <div style={{ color: "#d4441f", marginBottom: "1rem", fontSize: "0.9rem", textAlign: "center" }}>
+                {formErrors.general}
+              </div>
+            )}
             <div className="form-group">
               <label>Username</label>
               <input
                 type="text"
                 placeholder="Enter username"
                 value={registerForm.username}
-                onChange={(event) =>
+                onChange={(event) => {
                   setRegisterForm((prev) => ({
                     ...prev,
                     username: event.target.value,
-                  }))
-                }
+                  }));
+                  setFormErrors((prev) => ({ ...prev, username: "", general: "" }));
+                }}
               />
+              {formErrors.username && <span style={{ color: "#d4441f", fontSize: "12px", marginTop: "4px", display: "block" }}>{formErrors.username}</span>}
             </div>
             <div className="form-group">
               <label>Password</label>
@@ -132,56 +168,26 @@ function LoginPage({
                 type="password"
                 placeholder="Enter password"
                 value={registerForm.password}
-                onChange={(event) =>
+                onChange={(event) => {
                   setRegisterForm((prev) => ({
                     ...prev,
                     password: event.target.value,
-                  }))
-                }
+                  }));
+                  setFormErrors((prev) => ({ ...prev, password: "", general: "" }));
+                }}
               />
+              {formErrors.password && <span style={{ color: "#d4441f", fontSize: "12px", marginTop: "4px", display: "block" }}>{formErrors.password}</span>}
             </div>
-            <div className="form-group">
-              <label>Role</label>
-              <select
-                value={registerForm.role}
-                onChange={(event) =>
-                  setRegisterForm((prev) => ({
-                    ...prev,
-                    role: event.target.value,
-                  }))
-                }
-              >
-                <option value="employee">Employee</option>
-                <option value="manager">Manager</option>
-              </select>
-            </div>
-            {registerForm.role === "employee" && enrichedEmployees && (
-              <div className="form-group">
-                <label>Select employee</label>
-                <select
-                  value={registerForm.EmployeeID}
-                  onChange={(event) =>
-                    setRegisterForm((prev) => ({
-                      ...prev,
-                      EmployeeID: Number(event.target.value),
-                    }))
-                  }
-                >
-                  {enrichedEmployees.map((emp) => (
-                    <option key={emp.EmployeeID} value={emp.EmployeeID}>
-                      {emp.FullName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
             <button type="submit" className="login-btn" disabled={isSubmitting}>
               {isSubmitting ? "Creating..." : "Sign Up"}
             </button>
             <button
               type="button"
               className="register-link"
-              onClick={() => setShowRegister(false)}
+              onClick={() => {
+                setShowRegister(false);
+                setFormErrors({});
+              }}
             >
               Back to sign in
             </button>

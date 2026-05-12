@@ -1,4 +1,6 @@
 import DataTable from "../components/DataTable";
+import { LineChart, PieChart } from "../components/Charts";
+import { payrollByDepartment, payrollTrend, toChartRows } from "../utils/dashboardMetrics";
 import { formatCurrency, monthLabel } from "../utils/payrollSelectors";
 import "./page-common.css";
 
@@ -14,6 +16,7 @@ function SalaryPage({
   onSalaryDelete,
   onAutoGeneratePayroll,
   canManage,
+  departments,
 }) {
   const enrichedEmployees = employees.map((emp) => ({
     ...emp,
@@ -33,6 +36,17 @@ function SalaryPage({
         FullName: emp?.FullName ?? "N/A",
       };
     });
+
+  const summary = payrollByMonth.reduce(
+    (acc, item) => ({
+      count: acc.count + 1,
+      totalBase: acc.totalBase + Number(item.BaseSalary || 0),
+      totalBonus: acc.totalBonus + Number(item.Bonus || 0),
+      totalDeductions: acc.totalDeductions + Number(item.Deductions || 0),
+      totalNet: acc.totalNet + Number(item.NetSalary || 0),
+    }),
+    { count: 0, totalBase: 0, totalBonus: 0, totalDeductions: 0, totalNet: 0 },
+  );
 
   const columns = [
     { key: "SalaryID", label: "ID" },
@@ -195,6 +209,32 @@ function SalaryPage({
           >
             🤖 Auto-generate monthly payroll
           </button>
+        </div>
+
+        <div className="summary-grid">
+          <div className="summary-card">
+            <span>Payroll records</span>
+            <strong>{summary.count}</strong>
+          </div>
+          <div className="summary-card">
+            <span>Total net salary</span>
+            <strong>{formatCurrency(summary.totalNet)}</strong>
+          </div>
+          <div className="summary-card">
+            <span>Average net salary</span>
+            <strong>{formatCurrency(summary.count ? summary.totalNet / summary.count : 0)}</strong>
+          </div>
+        </div>
+
+        <div className="split-grid">
+          <section className="table-section">
+            <h2 className="form-title">Salary Trend</h2>
+            <LineChart data={payrollTrend(salaries)} />
+          </section>
+          <section className="table-section">
+            <h2 className="form-title">Payroll Distribution by Department</h2>
+            <PieChart data={toChartRows(payrollByDepartment(salaries, employees, departments ?? []))} />
+          </section>
         </div>
 
         <div className="table-section">

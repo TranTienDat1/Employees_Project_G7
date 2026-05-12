@@ -26,7 +26,7 @@
 }
 
 .metric-card {
-  background: linear-gradient(145deg, #fff7ee 0%, #fffcf8 100%);
+  background: #fff;
   border: 1px solid #e0cdb8;
   border-radius: 14px;
   padding: 1.5rem;
@@ -40,12 +40,6 @@
 .metric-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 12px 24px rgba(121, 85, 47, 0.12);
-}
-
-.metric-icon {
-  font-size: 2.5rem;
-  min-width: 60px;
-  text-align: center;
 }
 
 .metric-content {
@@ -72,6 +66,21 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 1.5rem;
+}
+
+.dashboard-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.chart-grid {
+  align-items: stretch;
+}
+
+.wide-section {
+  grid-column: 1 / -1;
 }
 
 .dashboard-section {

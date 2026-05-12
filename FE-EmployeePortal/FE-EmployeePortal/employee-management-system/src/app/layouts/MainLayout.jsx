@@ -18,26 +18,29 @@ function MainLayout({
   const canManageAccounts = currentUser?.Role === "admin";
 
   const menuItems = [
-    { label: "Dashboard", path: "/", icon: "📊", show: true },
-    { label: "Employees", path: "/employees", icon: "👥", show: true },
+    { label: "Dashboard", path: "/", icon: "D", show: true },
+    { label: "Employees", path: "/employees", icon: "E", show: true },
     {
       label: "Departments",
       path: "/departments",
-      icon: "🏢",
+      icon: "O",
       show: canManageDepartments,
     },
     {
       label: "Attendance",
       path: "/attendance",
-      icon: "✓",
+      icon: "A",
       show: canManageEmployees,
     },
-    { label: "Salary", path: "/salary", icon: "💰", show: true },
-    { label: "Contracts", path: "/contracts", icon: "📄", show: true },
+    { label: "Payroll", path: "/salary", icon: "$", show: true },
+    { label: "Reports", path: "/reports", icon: "R", show: true },
+    { label: "Alerts", path: "/alerts", icon: "!", show: true },
+    { label: "Profile", path: "/profile", icon: "U", show: true },
+    { label: "Contracts", path: "/contracts", icon: "C", show: true },
     {
       label: "Accounts",
       path: "/accounts",
-      icon: "🔐",
+      icon: "K",
       show: canManageAccounts,
     },
   ];
@@ -52,7 +55,7 @@ function MainLayout({
             className="sidebar-toggle"
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
-            ☰
+            Menu
           </button>
           <h1 className="header-title">Employee Management System</h1>
           {selectedMonth && onMonthChange && (

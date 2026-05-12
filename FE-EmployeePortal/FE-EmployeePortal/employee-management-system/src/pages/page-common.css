@@ -199,6 +199,44 @@ table .btn-delete {
   font-size: 0.9rem;
 }
 
+.split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+}
+
+.summary-card {
+  background: #fff;
+  border: 1px solid #e5d8c4;
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.summary-card span,
+.muted-text {
+  color: #7c6547;
+}
+
+.summary-card strong {
+  display: block;
+  margin-top: 0.35rem;
+  color: #2d2318;
+  font-size: 1.1rem;
+}
+
+.page-header-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
 @media (max-width: 768px) {
   .page-header h1 {
     font-size: 1.5rem;

@@ -38,13 +38,15 @@ const initialAccounts = [
     Username: "admin",
     Password: "123456",
     Role: "admin",
+    RoleName: "Admin",
     EmployeeID: null,
   },
   {
     AccountID: 2,
-    Username: "manager",
+    Username: "hrmanager",
     Password: "123456",
     Role: "manager",
+    RoleName: "HR Manager",
     EmployeeID: 1,
   },
   {
@@ -52,7 +54,16 @@ const initialAccounts = [
     Username: "staff",
     Password: "123456",
     Role: "employee",
+    RoleName: "Employee",
     EmployeeID: 2,
+  },
+  {
+    AccountID: 4,
+    Username: "payrollmanager",
+    Password: "123456",
+    Role: "manager",
+    RoleName: "Payroll Manager",
+    EmployeeID: 3,
   },
 ];
 
@@ -167,11 +178,11 @@ function App() {
   const [editingContractId, setEditingContractId] = useState(null);
 
   const canManageEmployees =
-    currentUser?.Role === "admin" || currentUser?.Role === "manager";
+    currentUser?.Role === "admin" || currentUser?.Role === "HR Manager";
   const canManageDepartments =
-    currentUser?.Role === "admin" || currentUser?.Role === "manager";
+    currentUser?.Role === "admin" || currentUser?.Role === "HR Manager";
   const canManagePayroll =
-    currentUser?.Role === "admin" || currentUser?.Role === "manager";
+    currentUser?.Role === "admin" || currentUser?.Role === "Payroll Manager";
   const canManageAccounts = currentUser?.Role === "admin";
 
   useEffect(() => {
@@ -628,6 +639,46 @@ function App() {
     localStorage.removeItem("accessToken");
   };
 
+  const handleAssignAccount = async (accountId, employeeId, roleName) => {
+    if (!canManageAccounts) return;
+
+    try {
+      const token = localStorage.getItem("accessToken");
+      // Gọi API Backend vừa tạo
+      const response = await fetch(`http://localhost:8000/auth/users/${accountId}/assign`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          employee_id: employeeId ? Number(employeeId) : null,
+          role_name: roleName || null,
+        }),
+      });
+
+      if (!response.ok) throw new Error("Failed to update account on Backend");
+
+    setAccounts((prev) =>
+      prev.map((acc) => {
+        if (acc.AccountID === accountId) {
+          return {
+            ...acc,
+            EmployeeID: employeeId ? Number(employeeId) : acc.EmployeeID,
+            RoleName: roleName ? roleName : acc.RoleName,
+            Role: roleName ? (roleName === "Admin" ? "admin" : roleName.includes("Manager") ? "manager" : "employee") : acc.Role,
+          };
+        }
+        return acc;
+      })
+    );
+      alert("Account updated successfully!");
+    } catch (error) {
+      console.error(error);
+      alert("Error saving account! Check if the Backend server is running.");
+    }
+  };
+
   const exportPayrollExcel = () => {
     const excelRows = payrollByMonth.map((item) => ({
       EmployeeID: item.EmployeeID,
@@ -834,6 +885,8 @@ function App() {
               <AccountsPage
                 accounts={accounts}
                 setAccounts={setAccounts}
+              employees={employeeRows}
+              onAssignAccount={handleAssignAccount}
                 canManage={canManageAccounts}
               />
             }

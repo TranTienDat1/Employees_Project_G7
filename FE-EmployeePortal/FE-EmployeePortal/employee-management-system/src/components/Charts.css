@@ -1,0 +1,122 @@
+.chart-box {
+  width: 100%;
+  min-height: 180px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1.2fr) minmax(120px, 3fr) 48px;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.bar-label {
+  color: #403426;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-track {
+  height: 14px;
+  background: #efe5d8;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.bar-value {
+  color: #6a5842;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.line-chart-wrap {
+  overflow: hidden;
+}
+
+.line-chart {
+  width: 100%;
+  height: 220px;
+  display: block;
+}
+
+.axis-line {
+  stroke: #d8c8b5;
+  stroke-width: 1;
+  fill: none;
+}
+
+.trend-line {
+  stroke: #2f6f73;
+  stroke-width: 3;
+  fill: none;
+}
+
+.trend-dot {
+  fill: #d45d3d;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.line-label {
+  fill: #7a6850;
+  font-size: 10px;
+}
+
+.pie-chart-layout {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+.pie-chart {
+  width: 100%;
+  max-width: 180px;
+  transform: rotate(-90deg);
+}
+
+.chart-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.legend-item {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  gap: 0.55rem;
+  align-items: center;
+  color: #4f4030;
+  font-size: 0.9rem;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+@media (max-width: 720px) {
+  .pie-chart-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .bar-row {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+
+  .bar-value {
+    text-align: left;
+  }
+}

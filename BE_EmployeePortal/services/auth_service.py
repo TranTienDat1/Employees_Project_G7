@@ -42,6 +42,13 @@ class AuthService:
         )
         return {"UserID": user_id, "Username": request.username, "RoleName": "Admin"}
 
+    def assign_user(self, user_id: int, role_name: str | None, employee_id: int | None):
+        user = self.auth_repo.get_user_by_id(user_id)
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        self.auth_repo.update_user_assignment(user_id, role_name, employee_id)
+        return {"message": "Account updated successfully"}
+
     def _token_response(self, user: dict) -> TokenResponse:
         token = create_access_token(
             {
