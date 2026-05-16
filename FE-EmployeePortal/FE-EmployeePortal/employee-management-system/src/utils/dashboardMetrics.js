@@ -1,6 +1,6 @@
 export const groupCount = (rows, getKey) =>
   rows.reduce((acc, row) => {
-    const key = getKey(row) || "N/A";
+    const key = getKey(row) || "Other";
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {});
@@ -19,12 +19,16 @@ export const payrollTrend = (salaries) => {
 };
 
 export const payrollByDepartment = (salaries, employees, departments) => {
-  const employeeMap = new Map(employees.map((item) => [item.EmployeeID, item]));
-  const departmentMap = new Map(departments.map((item) => [item.DepartmentID, item.DepartmentName]));
+  const employeeMap = new Map(employees.map((item) => [String(item.EmployeeID), item]));
+  const departmentMap = new Map(departments.map((item) => [String(item.DepartmentID), item.DepartmentName]));
   return salaries.reduce((acc, salary) => {
-    const employee = employeeMap.get(salary.EmployeeID);
-    const department = departmentMap.get(employee?.DepartmentID) ?? "N/A";
-    acc[department] = (acc[department] ?? 0) + Number(salary.NetSalary || 0);
+    const employee = employeeMap.get(String(salary.EmployeeID));
+    if (!employee) {
+      acc["Unknown"] = (acc["Unknown"] ?? 0) + Number(salary.NetSalary || 0);
+      return acc;
+    }
+    const departmentName = employee.DepartmentName || "Other";
+    acc[departmentName] = (acc[departmentName] ?? 0) + Number(salary.NetSalary || 0);
     return acc;
   }, {});
 };

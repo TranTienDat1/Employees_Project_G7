@@ -81,6 +81,19 @@ function DepartmentsPage({
             <button type="submit" className="btn-submit" disabled={!canManage}>
               {editingDepartmentId ? "Update" : "Add"}
             </button>
+            {editingDepartmentId && (
+              <button
+                type="button"
+                className="btn-delete"
+                style={{ marginLeft: "8px" }}
+                onClick={() => {
+                  setEditingDepartmentId(null);
+                  setDepartmentForm({ DepartmentName: "" });
+                }}
+              >
+                Cancel
+              </button>
+            )}
           </form>
         </div>
 
@@ -101,6 +114,9 @@ function DepartmentsPage({
               }
               disabled={!canManage}
             >
+              <option value="" disabled>
+                -- Select Employee --
+              </option>
               {employees.map((item) => (
                 <option key={item.EmployeeID} value={item.EmployeeID}>
                   ID {item.EmployeeID} - {item.FullName}
@@ -117,6 +133,9 @@ function DepartmentsPage({
               }
               disabled={!canManage}
             >
+              <option value="" disabled>
+                -- Select Department --
+              </option>
               {departments.map((item) => (
                 <option key={item.DepartmentID} value={item.DepartmentID}>
                   {item.DepartmentName}

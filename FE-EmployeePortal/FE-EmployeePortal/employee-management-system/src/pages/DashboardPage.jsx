@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { BarChart, LineChart, PieChart } from "../components/Charts";
 import { attendanceTotals, groupCount, payrollTrend, toChartRows } from "../utils/dashboardMetrics";
 import { formatCurrency, monthLabel } from "../utils/payrollSelectors";
@@ -6,32 +6,51 @@ import "./DashboardPage.css";
 
 function DashboardPage({
   isLoading,
+  currentUser,
   employees = [],
   departments = [],
   salaries = [],
   attendance = [],
   alerts = [],
+  auditLogs = [],
   selectedMonth,
   employeeMap = new Map(),
   onRefresh,
   onExportExcel,
   onExportPdf,
 }) {
+  const [activeTab, setActiveTab] = useState("analytics");
+  const isEmployee = currentUser?.RoleName === "Employee";
+
+  const mySalaries = useMemo(() => {
+    return isEmployee
+      ? salaries.filter((s) => String(s.EmployeeID) === String(currentUser.EmployeeID))
+      : salaries;
+  }, [salaries, isEmployee, currentUser]);
+
+  const myAttendance = useMemo(() => {
+    return isEmployee
+      ? attendance.filter((a) => String(a.EmployeeID) === String(currentUser.EmployeeID))
+      : attendance;
+  }, [attendance, isEmployee, currentUser]);
+
   const payrollByMonth = useMemo(() => {
-    return salaries
-      .filter((item) => item.SalaryMonth === selectedMonth)
+    const targetMonth = selectedMonth.slice(0, 7);
+    return mySalaries
+      .filter((item) => item.SalaryMonth?.slice(0, 7) === targetMonth)
       .map((item) => ({
         ...item,
-        FullName: employeeMap.get(item.EmployeeID)?.FullName ?? "N/A",
+        FullName: employeeMap.get(String(item.EmployeeID))?.FullName ?? "N/A",
       }));
-  }, [salaries, selectedMonth, employeeMap]);
+  }, [mySalaries, selectedMonth, employeeMap]);
 
   const summary = useMemo(() => {
+    const targetMonth = selectedMonth.slice(0, 7);
     const totalSalary = payrollByMonth.reduce((sum, row) => sum + Number(row.NetSalary || 0), 0);
     const averageSalary = payrollByMonth.length ? totalSalary / payrollByMonth.length : 0;
-    const attendanceTotal = attendanceTotals(attendance.filter((item) => item.AttendanceMonth === selectedMonth));
-    const departmentMap = new Map(departments.map((item) => [item.DepartmentID, item.DepartmentName]));
-    const byDepartment = groupCount(employees, (item) => departmentMap.get(item.DepartmentID));
+    const attendanceTotal = attendanceTotals(myAttendance.filter((item) => item.AttendanceMonth?.slice(0, 7) === targetMonth));
+    const departmentMap = new Map(departments.map((item) => [String(item.DepartmentID), item.DepartmentName]));
+    const byDepartment = groupCount(employees, (item) => departmentMap.get(String(item.DepartmentID)));
 
     return {
       employeeCount: employees.length,
@@ -41,11 +60,11 @@ function DashboardPage({
       byDepartment,
       attendanceTotal,
     };
-  }, [employees, departments, payrollByMonth, attendance, selectedMonth]);
+  }, [employees, departments, payrollByMonth, myAttendance, selectedMonth]);
 
   const attendanceChart = [
-    { label: "Work", value: summary.attendanceTotal.WorkDays },
-    { label: "Leave", value: summary.attendanceTotal.LeaveDays },
+    { label: "Working", value: summary.attendanceTotal.WorkDays },
+    { label: "On Leave", value: summary.attendanceTotal.LeaveDays },
     { label: "Absent", value: summary.attendanceTotal.AbsentDays },
   ];
 
@@ -61,61 +80,133 @@ function DashboardPage({
     );
   }
 
+
   return (
-    <div className="dashboard-page">
-      <div className="page-header dashboard-heading">
-        <div>
-          <h1>Dashboard Overview</h1>
-          <p className="month-label">Month: {monthLabel(selectedMonth)}</p>
+    <div className="dashboard-page animate-fade-in">
+      <header className="page-header">
+        <div className="header-info">
+          <h1>Tổng quan hệ thống</h1>
+          <p className="muted-text">Dữ liệu chi tiết cho {monthLabel(selectedMonth)}</p>
         </div>
-        <button className="btn-submit" type="button" onClick={onRefresh}>
-          Refresh Data
+      </header>
+
+      <div className="corporate-tabs">
+        <button 
+          className={`tab-btn ${activeTab === 'analytics' ? 'active' : ''}`}
+          onClick={() => setActiveTab('analytics')}
+        >
+          Thống kê & Phân tích
+        </button>
+        <button 
+          className={`tab-btn ${activeTab === 'details' ? 'active' : ''}`}
+          onClick={() => setActiveTab('details')}
+        >
+          Bảng lương chi tiết
         </button>
       </div>
 
       <div className="metrics-grid">
-        <Metric label="Total Employees" value={summary.employeeCount} />
-        <Metric label="Total Payroll Cost" value={formatCurrency(summary.totalSalary)} />
-        <Metric label="Average Salary" value={formatCurrency(summary.averageSalary)} />
-        <Metric label="Leave/Absent Days" value={summary.totalLeaveAbsent} />
-        <Metric label="Active Alerts" value={alerts.length} />
+        <Metric 
+          label={isEmployee ? "Trạng thái" : "Tổng nhân viên"} 
+          value={isEmployee ? "Đang làm việc" : summary.employeeCount} 
+          icon="👥"
+          color="blue"
+        />
+        <Metric 
+          label={isEmployee ? "Thực nhận (Tháng)" : "Tổng quỹ lương"} 
+          value={formatCurrency(isEmployee ? (payrollByMonth[0]?.NetSalary ?? 0) : summary.totalSalary)} 
+          icon="💰"
+          color="green"
+        />
+        <Metric 
+          label="Tổng ngày vắng/phép" 
+          value={summary.totalLeaveAbsent} 
+          icon="📅"
+          color="orange"
+        />
+        <Metric 
+          label="Cảnh báo hệ thống" 
+          value={alerts.length} 
+          icon="⚠️"
+          color="red"
+        />
       </div>
 
-      <div className="dashboard-content chart-grid">
-        <section className="dashboard-section wide-section">
-          <h2 className="section-title">Payroll Over Time</h2>
-          <LineChart data={payrollTrend(salaries)} />
-        </section>
-
-        <section className="dashboard-section">
-          <h2 className="section-title">Employees by Department</h2>
-          <BarChart data={toChartRows(summary.byDepartment)} />
-        </section>
-
-        <section className="dashboard-section">
-          <h2 className="section-title">Attendance Summary</h2>
-          <PieChart data={attendanceChart} />
-        </section>
-
-        <section className="dashboard-section">
-          <h2 className="section-title">Export Overview</h2>
-          <div className="export-buttons">
-            <button className="export-btn excel-btn" onClick={onExportExcel}>
-              Export Excel
-            </button>
-            <button className="export-btn pdf-btn" onClick={onExportPdf}>
-              Export PDF
-            </button>
+      {activeTab === 'analytics' ? (
+        <div className="dashboard-content">
+          <div className="chart-grid">
+            <div className="chart-card">
+              <h3>Biến động quỹ lương (6 tháng)</h3>
+              <LineChart data={payrollTrend(mySalaries)} />
+            </div>
+            <div className="chart-card">
+              <h3>Tỷ lệ chuyên cần</h3>
+              <PieChart data={attendanceChart} />
+            </div>
           </div>
-        </section>
-      </div>
+          
+          {!isEmployee && (
+            <div className="chart-card full-width">
+              <h3>Nhân sự theo phòng ban</h3>
+              <div style={{ height: "300px" }}>
+                <BarChart data={toChartRows(summary.byDepartment)} />
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="dashboard-content">
+          <div className="data-section">
+            <div className="section-header">
+              <h3>Chi tiết lương tháng {monthLabel(selectedMonth)}</h3>
+              <div className="export-actions">
+                <button className="btn-secondary sm" onClick={onExportExcel}>Excel</button>
+                <button className="btn-secondary sm" onClick={onExportPdf}>PDF</button>
+              </div>
+            </div>
+            <div className="table-responsive">
+              <table className="clean-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Họ và Tên</th>
+                    <th>Lương cơ bản</th>
+                    <th>Thực nhận</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payrollByMonth.map(row => (
+                    <tr key={row.SalaryID}>
+                      <td>{row.EmployeeID}</td>
+                      <td>{row.FullName}</td>
+                      <td>{formatCurrency(row.BaseSalary)}</td>
+                      <td className="strong">{formatCurrency(row.NetSalary)}</td>
+                      <td><span className="status-badge success">Đã chốt</span></td>
+                    </tr>
+                  ))}
+                  {payrollByMonth.length === 0 && (
+                    <tr><td colSpan="5" className="empty-msg">Chưa có dữ liệu lương tháng này.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function Metric({ label, value }) {
+
+
+
+function Metric({ label, value, icon, color }) {
   return (
-    <div className="metric-card">
+    <div className={`metric-card card-${color}`}>
+      <div className="metric-header">
+        <div className="metric-icon-box">{icon}</div>
+      </div>
       <div className="metric-content">
         <p className="metric-label">{label}</p>
         <h2 className="metric-value">{value}</h2>
@@ -123,5 +214,19 @@ function Metric({ label, value }) {
     </div>
   );
 }
+
+function ActivityItem({ icon, text, time }) {
+  return (
+    <div className="activity-item">
+      <span className="activity-icon">{icon}</span>
+      <div className="activity-details">
+        <p className="activity-text" style={{ fontSize: "0.82rem", fontWeight: "600", marginBottom: "2px" }}>{text}</p>
+        <span className="activity-time" style={{ fontSize: "0.72rem" }}>{time}</span>
+      </div>
+    </div>
+  );
+}
+
+
 
 export default DashboardPage;

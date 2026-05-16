@@ -6,6 +6,7 @@ function LoginPage({
   onRegister,
   onBack,
   enrichedEmployees,
+  onNotify,
 }) {
   const [showRegister, setShowRegister] = useState(false);
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
@@ -17,6 +18,8 @@ function LoginPage({
     role: "employee",
     EmployeeID: null,
   });
+
+  const [showForgot, setShowForgot] = useState(false);
 
   const handleLogin = async (event) => {
     event.preventDefault();
@@ -66,12 +69,30 @@ function LoginPage({
         EmployeeID: null,
       });
       setShowRegister(false);
+      if (onNotify) onNotify("Account registered successfully!", "success");
     } catch (error) {
       setFormErrors({ general: "Cannot create account. Username may already exist." });
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const [forgotUsername, setForgotUsername] = useState("");
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const { requestPasswordResetApi } = await import("../api/payrollApi");
+      await requestPasswordResetApi(forgotUsername);
+      if (onNotify) onNotify("Request sent successfully to Admin! Please wait for approval.", "success");
+      setShowForgot(false);
+      setForgotUsername("");
+    } catch (error) {
+      if (onNotify) onNotify("Error sending request: " + error.message, "error");
+    }
+  };
+
+
 
   return (
     <div className="login-container">
@@ -84,7 +105,28 @@ function LoginPage({
         <h1 className="login-title">Employee Management System</h1>
         <p className="login-subtitle">Complete workforce management platform</p>
 
-        {!showRegister ? (
+        {showForgot ? (
+          <form className="login-form forgot-form" onSubmit={handleForgotSubmit}>
+            <h2 style={{ textAlign: "center" }}>Forgot Password</h2>
+            <p className="muted-text" style={{ marginBottom: "20px", fontSize: "14px", textAlign: "center" }}>
+              Enter your username to send a password reset request to the administrator.
+            </p>
+            <div className="form-group">
+              <label>Username</label>
+              <input 
+                type="text" 
+                placeholder="Enter your username" 
+                required 
+                value={forgotUsername}
+                onChange={(e) => setForgotUsername(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="login-btn">Send Reset Request</button>
+            <button type="button" className="register-link" style={{ textAlign: "center" }} onClick={() => setShowForgot(false)}>Back to Sign In</button>
+          </form>
+
+
+        ) : !showRegister ? (
           <form className="login-form" onSubmit={handleLogin}>
             <h2>Sign In</h2>
             {formErrors.general && (
@@ -109,7 +151,16 @@ function LoginPage({
               {formErrors.username && <span style={{ color: "#d4441f", fontSize: "12px", marginTop: "4px", display: "block" }}>{formErrors.username}</span>}
             </div>
             <div className="form-group">
-              <label>Password</label>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <label>Password</label>
+                <span 
+                  onClick={() => setShowForgot(true)}
+                  className="forgot-password-link"
+                >
+                  Forgot Password?
+                </span>
+
+              </div>
               <input
                 type="password"
                 placeholder="Enter password"
@@ -138,6 +189,7 @@ function LoginPage({
               No account yet? Sign up
             </button>
           </form>
+
         ) : (
           <form className="login-form" onSubmit={handleRegister}>
             <h2>Create Account</h2>

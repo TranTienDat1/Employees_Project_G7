@@ -11,6 +11,7 @@ import {
   deleteDepartmentApi,
   deleteEmployeeApi,
   deleteSalaryApi,
+  fetchAccounts,
   fetchBootstrapData,
   loginAccount,
   registerAccount,
@@ -18,6 +19,12 @@ import {
   updateEmployee,
   updateSalary,
   upsertAttendance,
+  fetchAlerts,
+  resetUserPasswordApi,
+  fetchResetRequestsApi,
+  deleteAccountApi,
+  createAccountApi,
+  assignAccountApi,
 } from "./api/payrollApi";
 import MainLayout from "./app/layouts/MainLayout";
 import LandingPage from "./pages/LandingPage";
@@ -27,8 +34,13 @@ import EmployeesPage from "./pages/EmployeesPage";
 import DepartmentsPage from "./pages/DepartmentsPage";
 import AttendancePage from "./pages/AttendancePage";
 import SalaryPage from "./pages/SalaryPage";
-import ContractsPage from "./pages/ContractsPage";
 import AccountsPage from "./pages/AccountsPage";
+import ReportsPage from "./pages/ReportsPage";
+import AlertsPage from "./pages/AlertsPage";
+
+import ProfilePage from "./pages/ProfilePage";
+import Toast from "./components/Toast";
+import ConfirmModal from "./components/ConfirmModal";
 
 const NOW = new Date().toISOString().slice(0, 19).replace("T", " ");
 
@@ -67,15 +79,8 @@ const initialAccounts = [
   },
 ];
 
-const createInitialContracts = (employeesData) =>
-  employeesData.map((employee, index) => ({
-    ContractID: index + 1,
-    EmployeeID: employee.EmployeeID,
-    ContractType: "Fixed-term",
-    StartDate: "2024-01-01",
-    EndDate: "2026-12-31",
-    CreatedAt: NOW,
-  }));
+
+
 
 const normalizeText = (value) =>
   String(value ?? "")
@@ -105,37 +110,43 @@ const buildEnrichedEmployees = (employeeRows, departmentRows, positionRows) => {
 const getNextId = (rows, idKey) =>
   rows.length ? Math.max(...rows.map((row) => Number(row[idKey]) || 0)) + 1 : 1;
 
-const computeContractStatus = (endDate) => {
-  if (!endDate) return "Not specified";
-  const today = new Date();
-  const end = new Date(endDate);
-  const diffDays = Math.ceil((end - today) / (1000 * 60 * 60 * 24));
 
-  if (diffDays < 0) return "Expired";
-  if (diffDays <= 45) return "Expiring soon";
-  return "Active";
-};
+
 
 function App() {
-  const [accounts, setAccounts] = useState(initialAccounts);
+  const [accounts, setAccounts] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   const [showLogin, setShowLogin] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!!localStorage.getItem("currentUser"));
   const [loadError, setLoadError] = useState("");
 
   const [departmentRows, setDepartmentRows] = useState([]);
   const [positionRows, setPositionRows] = useState([]);
   const [employeeRows, setEmployeeRows] = useState([]);
   const [attendanceRows, setAttendanceRows] = useState([]);
-  const [attendanceLogs, setAttendanceLogs] = useState([]);
+  // attendanceLogs removed because it's not backed by database
   const [salaryRows, setSalaryRows] = useState([]);
-  const [contractRows, setContractRows] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [resetRequests, setResetRequests] = useState([]);
+  const [notification, setNotification] = useState(null);
+  const [confirmConfig, setConfirmConfig] = useState({ show: false, title: "", message: "", onConfirm: null });
+
+
+  const showNotify = (message, type = "success") => {
+    setNotification({ message, type });
+  };
+
+
+
 
   const [employeeForm, setEmployeeForm] = useState({
     FullName: "",
     DepartmentID: 1,
     PositionID: 1,
-    Status: "Active",
+    Status: "Working",
+    Gender: "",
+    PhoneNumber: "",
+    DividendAmount: 0,
   });
   const [editingEmployeeId, setEditingEmployeeId] = useState(null);
   const [employeeSearch, setEmployeeSearch] = useState({
@@ -153,11 +164,12 @@ function App() {
   });
 
   const [selectedMonth, setSelectedMonth] = useState("2024-10-01");
-  const [attendanceLogForm, setAttendanceLogForm] = useState({
+  const [attendanceForm, setAttendanceForm] = useState({
     EmployeeID: 1,
-    date: "2024-10-12",
-    checkIn: "08:30",
-    checkOut: "17:30",
+    AttendanceMonth: "2024-10",
+    WorkDays: 22,
+    LeaveDays: 0,
+    AbsentDays: 0,
   });
 
   const [salaryForm, setSalaryForm] = useState({
@@ -168,22 +180,20 @@ function App() {
     Deductions: 0,
   });
   const [editingSalaryId, setEditingSalaryId] = useState(null);
+  const [showSalaryForm, setShowSalaryForm] = useState(false);
 
-  const [contractForm, setContractForm] = useState({
-    EmployeeID: 1,
-    ContractType: "Fixed-term",
-    StartDate: "2024-01-01",
-    EndDate: "2026-12-31",
-  });
-  const [editingContractId, setEditingContractId] = useState(null);
+
+
 
   const canManageEmployees =
-    currentUser?.Role === "admin" || currentUser?.Role === "HR Manager";
+    currentUser?.RoleName === "Admin" || currentUser?.RoleName === "HR Manager";
   const canManageDepartments =
-    currentUser?.Role === "admin" || currentUser?.Role === "HR Manager";
+    currentUser?.RoleName === "Admin" || currentUser?.RoleName === "HR Manager";
   const canManagePayroll =
-    currentUser?.Role === "admin" || currentUser?.Role === "Payroll Manager";
-  const canManageAccounts = currentUser?.Role === "admin";
+    currentUser?.RoleName === "Admin" || 
+    currentUser?.RoleName === "Payroll Manager" ||
+    currentUser?.RoleName === "HR Manager";
+  const canManageAccounts = currentUser?.RoleName === "Admin";
 
   useEffect(() => {
     const savedUser = localStorage.getItem("currentUser");
@@ -194,31 +204,54 @@ function App() {
     }
   }, []);
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const data = await fetchBootstrapData();
-        setDepartmentRows(data.departments ?? []);
-        setPositionRows(data.positions ?? []);
-        setEmployeeRows(data.employees ?? []);
-        setAttendanceRows(data.attendance ?? []);
-        setSalaryRows(data.salaries ?? []);
-        setLoadError("");
-      } catch (error) {
-        setLoadError("Cannot load data from backend API.");
-      } finally {
-        setIsLoading(false);
+  const fetchAllData = async () => {
+    setIsLoading(true);
+    try {
+      const data = await fetchBootstrapData();
+      setDepartmentRows(data.departments ?? []);
+      setPositionRows(data.positions ?? []);
+      setEmployeeRows(data.employees ?? []);
+      setAttendanceRows(data.attendance ?? []);
+      setSalaryRows(data.salaries ?? []);
+      
+      const alertsData = await fetchAlerts(selectedMonth.slice(0, 7));
+      setAlerts(alertsData ?? []);
+      setLoadError("");
+    } catch (error) {
+      if (error.message.includes("401") || error.message.includes("Authentication required") || error.message.includes("Invalid or expired token")) {
+         // Token expired or invalid
+         handleLogout();
+      } else {
+         setLoadError("Cannot load data from backend API.");
       }
-    };
-
-    loadData();
-  }, []);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    if (employeeRows.length > 0 && contractRows.length === 0) {
-      setContractRows(createInitialContracts(employeeRows));
+    if (!currentUser) return;
+    fetchAllData();
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (canManageAccounts) {
+      fetchAccounts()
+        .then(setAccounts)
+        .catch(() => console.error("Failed to load accounts"));
+      
+      import("./api/payrollApi").then(({ fetchResetRequestsApi }) => {
+        fetchResetRequestsApi()
+          .then(setResetRequests)
+          .catch(() => console.error("Failed to load reset requests"));
+      });
     }
-  }, [employeeRows, contractRows.length]);
+  }, [canManageAccounts]);
+
+
+
+
+
 
   useEffect(() => {
     const defaultDepartmentId = departmentRows[0]?.DepartmentID ?? 1;
@@ -237,7 +270,7 @@ function App() {
       DepartmentID: defaultDepartmentId,
     }));
 
-    setAttendanceLogForm((prev) => ({
+    setAttendanceForm((prev) => ({
       ...prev,
       EmployeeID: defaultEmployeeId,
     }));
@@ -247,10 +280,6 @@ function App() {
       EmployeeID: defaultEmployeeId,
     }));
 
-    setContractForm((prev) => ({
-      ...prev,
-      EmployeeID: defaultEmployeeId,
-    }));
   }, [departmentRows, positionRows, employeeRows]);
 
   const enrichedEmployees = useMemo(
@@ -259,16 +288,17 @@ function App() {
   );
 
   const employeeMap = useMemo(
-    () => new Map(enrichedEmployees.map((item) => [item.EmployeeID, item])),
+    () => new Map(enrichedEmployees.map((item) => [String(item.EmployeeID), item])),
     [enrichedEmployees],
   );
 
   const payrollByMonth = useMemo(() => {
+    const targetMonth = selectedMonth.slice(0, 7);
     return salaryRows
-      .filter((item) => item.SalaryMonth === selectedMonth)
+      .filter((item) => item.SalaryMonth?.slice(0, 7) === targetMonth)
       .map((item) => ({
         ...item,
-        FullName: employeeMap.get(item.EmployeeID)?.FullName ?? "N/A",
+        FullName: employeeMap.get(String(item.EmployeeID))?.FullName ?? "N/A",
       }));
   }, [salaryRows, selectedMonth, employeeMap]);
 
@@ -283,6 +313,9 @@ function App() {
       DepartmentID: Number(employeeForm.DepartmentID),
       PositionID: Number(employeeForm.PositionID),
       Status: employeeForm.Status,
+      Gender: employeeForm.Gender,
+      PhoneNumber: employeeForm.PhoneNumber,
+      DividendAmount: Number(employeeForm.DividendAmount || 0),
     };
 
     if (editingEmployeeId) {
@@ -296,24 +329,17 @@ function App() {
     } else {
       const created = await createEmployee(payload);
       setEmployeeRows((prev) => [...prev, created]);
-      setContractRows((prev) => [
-        ...prev,
-        {
-          ContractID: getNextId(prev, "ContractID"),
-          EmployeeID: created.EmployeeID,
-          ContractType: "Probation",
-          StartDate: "2026-01-01",
-          EndDate: "2026-06-30",
-          CreatedAt: NOW,
-        },
-      ]);
     }
+
 
     setEmployeeForm({
       FullName: "",
       DepartmentID: departmentRows[0]?.DepartmentID ?? 1,
       PositionID: positionRows[0]?.PositionID ?? 1,
-      Status: "Active",
+      Status: "Working",
+      Gender: "",
+      PhoneNumber: "",
+      DividendAmount: 0,
     });
   };
 
@@ -327,27 +353,28 @@ function App() {
     });
   };
 
-  const deleteEmployee = async (employeeId) => {
+  const deleteEmployee = (employeeId) => {
     if (!canManageEmployees) return;
-    await deleteEmployeeApi(employeeId);
-    setEmployeeRows((prev) =>
-      prev.filter((item) => item.EmployeeID !== employeeId),
-    );
-    setAttendanceRows((prev) =>
-      prev.filter((item) => item.EmployeeID !== employeeId),
-    );
-    setAttendanceLogs((prev) =>
-      prev.filter((item) => item.EmployeeID !== employeeId),
-    );
-    setSalaryRows((prev) =>
-      prev.filter((item) => item.EmployeeID !== employeeId),
-    );
-    setContractRows((prev) =>
-      prev.filter((item) => item.EmployeeID !== employeeId),
-    );
-    setAccounts((prev) =>
-      prev.filter((item) => item.EmployeeID !== employeeId),
-    );
+    setConfirmConfig({
+      show: true,
+      title: "Xác nhận xóa nhân viên",
+      message: `Bạn có chắc chắn muốn xóa nhân viên ID ${employeeId}? Hành động này không thể hoàn tác.`,
+      onConfirm: async () => {
+        try {
+          await deleteEmployeeApi(employeeId);
+          setEmployeeRows((prev) => prev.filter((item) => item.EmployeeID !== employeeId));
+          setAttendanceRows((prev) => prev.filter((item) => item.EmployeeID !== employeeId));
+          setSalaryRows((prev) => prev.filter((item) => item.EmployeeID !== employeeId));
+          setAccounts((prev) => prev.filter((item) => item.EmployeeID !== employeeId));
+          showNotify("Nhân viên đã được xóa thành công!", "success");
+        } catch (error) {
+          const msg = error.response?.data?.detail || error.message;
+          showNotify("Lỗi xóa nhân viên: " + msg, "error");
+        } finally {
+          setConfirmConfig({ show: false });
+        }
+      }
+    });
   };
 
   const handleDepartmentSubmit = async (event) => {
@@ -375,19 +402,34 @@ function App() {
     setDepartmentForm({ DepartmentName: "" });
   };
 
-  const deleteDepartment = async (departmentId) => {
+  const deleteDepartment = (departmentId) => {
     if (!canManageDepartments) return;
     const hasEmployees = employeeRows.some(
       (item) => item.DepartmentID === Number(departmentId),
     );
     if (hasEmployees) {
-      window.alert("Cannot delete a department that still has employees.");
+      showNotify("Không thể xóa phòng ban vẫn còn nhân viên.", "error");
       return;
     }
-    await deleteDepartmentApi(departmentId);
-    setDepartmentRows((prev) =>
-      prev.filter((item) => item.DepartmentID !== Number(departmentId)),
-    );
+    setConfirmConfig({
+      show: true,
+      title: "Xác nhận xóa phòng ban",
+      message: "Bạn có chắc chắn muốn xóa phòng ban này?",
+      onConfirm: async () => {
+        try {
+          await deleteDepartmentApi(departmentId);
+          setDepartmentRows((prev) =>
+            prev.filter((item) => item.DepartmentID !== Number(departmentId)),
+          );
+          showNotify("Phòng ban đã được xóa thành công!", "success");
+        } catch (error) {
+          const msg = error.response?.data?.detail || error.message;
+          showNotify("Lỗi xóa phòng ban: " + msg, "error");
+        } finally {
+          setConfirmConfig({ show: false });
+        }
+      }
+    });
   };
 
   const assignDepartment = async (event) => {
@@ -413,67 +455,53 @@ function App() {
     );
   };
 
-  const handleAttendanceLogSubmit = async (event) => {
+  const handleAttendanceSubmit = async (event) => {
     event.preventDefault();
     if (!canManageEmployees) return;
 
-    if (
-      !attendanceLogForm.date ||
-      !attendanceLogForm.checkIn ||
-      !attendanceLogForm.checkOut
-    )
-      return;
-
-    const month = dateInputToMonth(attendanceLogForm.date);
-    const employeeId = Number(attendanceLogForm.EmployeeID);
-
-    const workHours =
-      (new Date(`${attendanceLogForm.date}T${attendanceLogForm.checkOut}`) -
-        new Date(`${attendanceLogForm.date}T${attendanceLogForm.checkIn}`)) /
-      3600000;
-    const isWorked = workHours >= 4 ? 1 : 0;
-
-    setAttendanceLogs((prev) => [
-      {
-        LogID: getNextId(prev, "LogID"),
-        EmployeeID: employeeId,
-        WorkDate: attendanceLogForm.date,
-        CheckIn: attendanceLogForm.checkIn,
-        CheckOut: attendanceLogForm.checkOut,
-        WorkHours: Number(workHours.toFixed(2)),
-        AttendanceMonth: month,
-      },
-      ...prev,
-    ]);
-
-    const found = attendanceRows.find(
-      (item) =>
-        item.EmployeeID === employeeId && item.AttendanceMonth === month,
-    );
-
-    const nextAttendance = {
-      EmployeeID: employeeId,
-      AttendanceMonth: month,
-      WorkDays: found ? Math.max(found.WorkDays + isWorked, 0) : isWorked,
-      AbsentDays: found
-        ? Math.max(found.AbsentDays - isWorked, 0)
-        : Math.max(26 - isWorked, 0),
-      LeaveDays: found?.LeaveDays ?? 0,
+    const payload = {
+      EmployeeID: attendanceForm.EmployeeID,
+      AttendanceMonth: attendanceForm.AttendanceMonth + "-01",
+      WorkDays: Number(attendanceForm.WorkDays),
+      LeaveDays: Number(attendanceForm.LeaveDays),
+      AbsentDays: Number(attendanceForm.AbsentDays),
     };
 
-    const saved = await upsertAttendance(nextAttendance);
+    const year = parseInt(payload.AttendanceMonth.substring(0, 4));
+    const month = parseInt(payload.AttendanceMonth.substring(5, 7));
+    const daysInMonth = new Date(year, month, 0).getDate();
+
+    if (payload.WorkDays + payload.LeaveDays + payload.AbsentDays > daysInMonth) {
+      showNotify(`Lỗi: Tổng số ngày (Làm + Phép + Vắng) không được vượt quá ${daysInMonth} ngày!`, "error");
+      return;
+    }
+
+    const saved = await upsertAttendance(payload);
+
+    // Automatically switch the view to the month just recorded so the user can see the result
+    setSelectedMonth(payload.AttendanceMonth);
 
     setAttendanceRows((prev) => {
+      // Use == for loose equality to handle possible string vs number ID differences
       const existed = prev.some(
-        (item) => item.AttendanceID === saved.AttendanceID,
+        (item) => String(item.AttendanceID) === String(saved.AttendanceID),
       );
       if (existed) {
         return prev.map((item) =>
-          item.AttendanceID === saved.AttendanceID ? saved : item,
+          String(item.AttendanceID) === String(saved.AttendanceID) ? saved : item,
         );
       }
-
       return [...prev, saved];
+    });
+
+    showNotify("Chấm công đã được ghi nhận thành công!", "success");
+
+    setAttendanceForm({
+      EmployeeID: employeeRows[0]?.EmployeeID ?? 1,
+      AttendanceMonth: attendanceForm.AttendanceMonth, // Keep the same month for convenience
+      WorkDays: "",
+      LeaveDays: "",
+      AbsentDays: "",
     });
   };
 
@@ -481,58 +509,114 @@ function App() {
     event.preventDefault();
     if (!canManagePayroll) return;
 
+    const base = Number(salaryForm.BaseSalary || 0);
+    const bonus = Number(salaryForm.Bonus || 0);
+    const deductions = Number(salaryForm.Deductions || 0);
+    const net = base + bonus - deductions;
+
     const salaryPayload = {
       EmployeeID: Number(salaryForm.EmployeeID),
       SalaryMonth: salaryForm.SalaryMonth,
-      BaseSalary: Number(salaryForm.BaseSalary),
-      Bonus: Number(salaryForm.Bonus),
-      Deductions: Number(salaryForm.Deductions),
+      BaseSalary: base,
+      Bonus: bonus,
+      Deductions: deductions,
+      NetSalary: net,
     };
-    if (editingSalaryId) {
-      const updated = await updateSalary(editingSalaryId, salaryPayload);
-      setSalaryRows((prev) =>
-        prev.map((item) =>
-          item.SalaryID === editingSalaryId ? updated : item,
-        ),
-      );
-      setEditingSalaryId(null);
-    } else {
-      const created = await createSalary(salaryPayload);
-      setSalaryRows((prev) => [...prev, created]);
-    }
+    try {
+      console.log("Submitting salary payload:", salaryPayload);
+      if (editingSalaryId) {
+        const updated = await updateSalary(editingSalaryId, salaryPayload);
+        setSalaryRows((prev) =>
+          prev.map((item) =>
+            item.SalaryID === editingSalaryId ? updated : item,
+          ),
+        );
+        setEditingSalaryId(null);
+        showNotify("Salary record updated successfully!", "success");
+      } else {
+        const created = await createSalary(salaryPayload);
+        setSalaryRows((prev) => [...prev, created]);
+        showNotify("Salary record added successfully!", "success");
+      }
 
-    setSalaryForm({
-      EmployeeID: employeeRows[0]?.EmployeeID ?? 1,
-      SalaryMonth: "2024-10-01",
-      BaseSalary: 10000000,
-      Bonus: 0,
-      Deductions: 0,
-    });
+      // Refresh all data to ensure sync with backend
+      await fetchAllData();
+
+      setSalaryForm({
+        EmployeeID: employeeRows[0]?.EmployeeID ?? 1,
+        SalaryMonth: selectedMonth,
+        BaseSalary: 10000000,
+        Bonus: 0,
+        Deductions: 0,
+      });
+    } catch (error) {
+      console.error("Salary submit error:", error);
+      showNotify("Error saving salary record: " + error.message, "error");
+    }
   };
 
-  const handleSalaryDelete = async (salaryId) => {
+  const handleSalaryDelete = (salaryId) => {
     if (!canManagePayroll) return;
-    await deleteSalaryApi(salaryId);
-    setSalaryRows((prev) => prev.filter((item) => item.SalaryID !== salaryId));
+    setConfirmConfig({
+      show: true,
+      title: "Xác nhận xóa bảng lương",
+      message: "Bạn có chắc chắn muốn xóa bản ghi lương này?",
+      onConfirm: async () => {
+        try {
+          await deleteSalaryApi(salaryId);
+          setSalaryRows((prev) => prev.filter((item) => item.SalaryID !== salaryId));
+          showNotify("Bảng lương đã được xóa thành công!", "success");
+          const alertsData = await fetchAlerts(selectedMonth.slice(0, 7));
+          setAlerts(alertsData ?? []);
+        } catch (error) {
+          const msg = error.response?.data?.detail || error.message;
+          showNotify("Lỗi xóa bảng lương: " + msg, "error");
+        } finally {
+          setConfirmConfig({ show: false });
+        }
+      }
+    });
   };
 
   const autoGeneratePayroll = async () => {
     if (!canManagePayroll) return;
 
+    const targetMonth = selectedMonth.slice(0, 7);
+    console.log("Auto-generating for month:", targetMonth);
+    
     const existedKeys = new Set(
-      salaryRows.map((item) => `${item.EmployeeID}-${item.SalaryMonth}`),
+      salaryRows.map((item) => `${item.EmployeeID}-${item.SalaryMonth?.slice(0, 7)}`),
     );
+    console.log("Existed salary keys:", Array.from(existedKeys));
 
     const payloads = [];
     enrichedEmployees.forEach((employee) => {
-      const key = `${employee.EmployeeID}-${selectedMonth}`;
-      if (existedKeys.has(key)) return;
+      // Only generate for active/working/probation/intern/leave statuses
+      const payRequired = [
+        "Working", "Đang làm việc", "Active",
+        "Probation", "Thử việc",
+        "Internship", "Thực tập",
+        "On Leave", "Nghỉ phép"
+      ];
+      
+      if (!payRequired.includes(employee.Status)) {
+        console.log(`Skipping employee ${employee.EmployeeID} - Status: ${employee.Status}`);
+        return;
+      }
+
+      const key = `${employee.EmployeeID}-${targetMonth}`;
+      if (existedKeys.has(key)) {
+        console.log(`Skipping employee ${employee.EmployeeID} - already has salary for ${targetMonth}`);
+        return;
+      }
 
       const att = attendanceRows.find(
         (item) =>
           item.EmployeeID === employee.EmployeeID &&
-          item.AttendanceMonth === selectedMonth,
+          item.AttendanceMonth?.slice(0, 7) === targetMonth,
       );
+      
+      console.log(`Found attendance for ${employee.EmployeeID}:`, att);
       const workDays = att?.WorkDays ?? 22;
       const absentDays = att?.AbsentDays ?? 0;
       const base = 9000000;
@@ -541,66 +625,35 @@ function App() {
 
       payloads.push({
         EmployeeID: employee.EmployeeID,
-        SalaryMonth: selectedMonth,
+        SalaryMonth: targetMonth + "-01",
         BaseSalary: base,
         Bonus: bonus,
         Deductions: deductions,
       });
     });
 
-    if (payloads.length === 0) return;
-
-    const createdRows = await Promise.all(
-      payloads.map((payload) => createSalary(payload)),
-    );
-    setSalaryRows((prev) => [...prev, ...createdRows]);
-  };
-
-  const handleContractSubmit = (event) => {
-    event.preventDefault();
-    if (!canManageEmployees) return;
-
-    const payload = {
-      EmployeeID: Number(contractForm.EmployeeID),
-      ContractType: contractForm.ContractType,
-      StartDate: contractForm.StartDate,
-      EndDate: contractForm.EndDate,
-    };
-
-    if (editingContractId) {
-      setContractRows((prev) =>
-        prev.map((item) =>
-          item.ContractID === editingContractId
-            ? { ...item, ...payload, CreatedAt: NOW }
-            : item,
-        ),
-      );
-      setEditingContractId(null);
-    } else {
-      setContractRows((prev) => [
-        ...prev,
-        {
-          ContractID: getNextId(prev, "ContractID"),
-          ...payload,
-          CreatedAt: NOW,
-        },
-      ]);
+    if (payloads.length === 0) {
+      showNotify("All employees already have salary records for this month.", "info");
+      return;
     }
 
-    setContractForm({
-      EmployeeID: employeeRows[0]?.EmployeeID ?? 1,
-      ContractType: "Fixed-term",
-      StartDate: "2024-01-01",
-      EndDate: "2026-12-31",
-    });
+    try {
+      const createdRows = await Promise.all(
+        payloads.map((payload) => createSalary(payload)),
+      );
+      setSalaryRows((prev) => [...prev, ...createdRows]);
+      showNotify(`Successfully generated ${createdRows.length} salary records!`, "success");
+      
+      // Refresh alerts immediately after generation
+      const alertsData = await fetchAlerts(selectedMonth.slice(0, 7));
+      setAlerts(alertsData ?? []);
+    } catch (error) {
+      showNotify("Error auto-generating payroll: " + error.message, "error");
+    }
   };
 
-  const handleContractDelete = (contractId) => {
-    if (!canManageEmployees) return;
-    setContractRows((prev) =>
-      prev.filter((item) => item.ContractID !== contractId),
-    );
-  };
+
+
 
   const handleLogin = async (credentials) => {
     const result = await loginAccount(credentials);
@@ -641,43 +694,87 @@ function App() {
 
   const handleAssignAccount = async (accountId, employeeId, roleName) => {
     if (!canManageAccounts) return;
-
     try {
-      const token = localStorage.getItem("accessToken");
-      // Gọi API Backend vừa tạo
-      const response = await fetch(`http://localhost:8000/auth/users/${accountId}/assign`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          employee_id: employeeId ? Number(employeeId) : null,
-          role_name: roleName || null,
-        }),
-      });
+      const payload = {
+        employee_id: employeeId ? Number(employeeId) : null,
+        role_name: roleName || null,
+      };
+      
+      const updated = await assignAccountApi(accountId, payload);
 
-      if (!response.ok) throw new Error("Failed to update account on Backend");
-
-    setAccounts((prev) =>
-      prev.map((acc) => {
-        if (acc.AccountID === accountId) {
-          return {
-            ...acc,
-            EmployeeID: employeeId ? Number(employeeId) : acc.EmployeeID,
-            RoleName: roleName ? roleName : acc.RoleName,
-            Role: roleName ? (roleName === "Admin" ? "admin" : roleName.includes("Manager") ? "manager" : "employee") : acc.Role,
-          };
-        }
-        return acc;
-      })
-    );
-      alert("Account updated successfully!");
+      setAccounts((prev) =>
+        prev.map((acc) =>
+          Number(acc.AccountID) === Number(accountId)
+            ? { 
+                ...acc, 
+                EmployeeID: updated.EmployeeID, 
+                RoleName: updated.RoleName || acc.RoleName,
+                Role: updated.Role || acc.Role
+              }
+            : acc
+        )
+      );
+      showNotify("Account updated successfully!", "success");
     } catch (error) {
       console.error(error);
-      alert("Error saving account! Check if the Backend server is running.");
+      const msg = error.response?.data?.detail || error.message;
+      showNotify("Lỗi lưu tài khoản: " + msg, "error");
     }
   };
+
+  const handleResetPassword = async (accountId, newPassword) => {
+    if (!canManageAccounts) return;
+    console.log("App handleResetPassword called with ID:", accountId);
+    try {
+      const response = await resetUserPasswordApi(accountId, newPassword);
+      console.log("Backend response for reset password:", response);
+      
+      // Delay 1s to ensure DB consistency
+      await new Promise(r => setTimeout(r, 1000));
+      
+      const updatedRequests = await fetchResetRequestsApi();
+      setResetRequests(updatedRequests);
+      
+      showNotify("Mật khẩu đã được đặt lại và dọn dẹp yêu cầu thành công!", "success");
+    } catch (error) {
+      console.error("FAILED to reset password:", error);
+      showNotify("Lỗi khi đặt lại mật khẩu: " + (error.response?.data?.detail || error.message), "error");
+    }
+  };
+
+  const handleAccountDelete = async (accountId) => {
+    if (!canManageAccounts) return;
+    try {
+      await deleteAccountApi(accountId);
+      
+      // Local state update for instant feedback
+      setAccounts(prev => prev.filter(acc => Number(acc.AccountID) !== Number(accountId)));
+      
+      // Sync requests list
+      const updatedRequests = await fetchResetRequestsApi();
+      setResetRequests(updatedRequests);
+      
+      showNotify("Tài khoản đã được xóa vĩnh viễn!", "success");
+    } catch (error) {
+      showNotify("Lỗi khi xóa tài khoản: " + error.message, "error");
+    }
+  };
+
+  const handleCreateAccount = async (payload) => {
+    if (!canManageAccounts) return;
+    try {
+      await createAccountApi(payload);
+      const updated = await fetchAccounts();
+      setAccounts(updated);
+      showNotify("Tài khoản mới đã được tạo!", "success");
+    } catch (error) {
+      const msg = error.response?.data?.detail || error.message;
+      showNotify("Lỗi tạo tài khoản: " + msg, "error");
+    }
+  };
+
+
+
 
   const exportPayrollExcel = () => {
     const excelRows = payrollByMonth.map((item) => ({
@@ -750,6 +847,35 @@ function App() {
     );
   }
 
+  if (isLoading) {
+    return (
+      <div style={{ padding: "2rem", fontFamily: "system-ui", textAlign: "center", marginTop: "20vh" }}>
+        <div style={{ border: "4px solid #f3f3f3", borderTop: "4px solid #3498db", borderRadius: "50%", width: "40px", height: "40px", animation: "spin 1s linear infinite", margin: "0 auto 1rem" }}></div>
+        <p>Loading data from system...</p>
+        <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div style={{ padding: "2rem", color: "#b42318", fontFamily: "system-ui", textAlign: "center" }}>
+        <h2>Data Loading Error</h2>
+        <p>{loadError}</p>
+        <button className="btn-submit" onClick={() => window.location.reload()} style={{ width: "fit-content", marginTop: "1rem" }}>Retry</button>
+      </div>
+    );
+  }
+
+  if (!currentUser && !showLogin) {
+    return (
+      <LandingPage
+        onSignIn={() => setShowLogin(true)}
+        onSignUp={() => setShowLogin(true)}
+      />
+    );
+  }
+
   if (!currentUser) {
     return (
       <LoginPage
@@ -758,144 +884,195 @@ function App() {
         onRegister={handleRegister}
         onBack={() => setShowLogin(false)}
         enrichedEmployees={enrichedEmployees}
+        onNotify={showNotify}
       />
     );
   }
 
   return (
-    <BrowserRouter>
-      <MainLayout
-        currentUser={currentUser}
-        onLogout={handleLogout}
-        selectedMonth={selectedMonth}
-        onMonthChange={setSelectedMonth}
-      >
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <DashboardPage
-                employees={employeeRows}
-                departments={departmentRows}
-                salaries={salaryRows}
-                selectedMonth={selectedMonth}
-                employeeMap={employeeMap}
-                onExportExcel={exportPayrollExcel}
-                onExportPdf={exportPayrollPdf}
+    <div className="app-root">
+      <BrowserRouter>
+        {currentUser ? (
+          <MainLayout
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            selectedMonth={selectedMonth}
+            onMonthChange={setSelectedMonth}
+            alerts={alerts}
+            onRefresh={fetchAllData}
+          >
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <DashboardPage
+                    currentUser={currentUser}
+                    employees={employeeRows}
+                    departments={departmentRows}
+                    salaries={salaryRows}
+                    attendance={attendanceRows}
+                    alerts={alerts}
+                    selectedMonth={selectedMonth}
+                    employeeMap={employeeMap}
+                    onRefresh={fetchAllData}
+                    onExportExcel={exportPayrollExcel}
+                    onExportPdf={exportPayrollPdf}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/employees"
-            element={
-              <EmployeesPage
-                employees={employeeRows}
-                departments={departmentRows}
-                positions={positionRows}
-                employeeForm={employeeForm}
-                setEmployeeForm={setEmployeeForm}
-                employeeSearch={employeeSearch}
-                setEmployeeSearch={setEmployeeSearch}
-                editingEmployeeId={editingEmployeeId}
-                setEditingEmployeeId={setEditingEmployeeId}
-                onEmployeeSubmit={handleEmployeeSubmit}
-                onEmployeeEdit={startEditEmployee}
-                onEmployeeDelete={deleteEmployee}
-                canManage={canManageEmployees}
+              <Route
+                path="/employees"
+                element={
+                  <EmployeesPage
+                    currentUser={currentUser}
+                    employees={employeeRows}
+                    departments={departmentRows}
+                    positions={positionRows}
+                    employeeForm={employeeForm}
+                    setEmployeeForm={setEmployeeForm}
+                    employeeSearch={employeeSearch}
+                    setEmployeeSearch={setEmployeeSearch}
+                    editingEmployeeId={editingEmployeeId}
+                    setEditingEmployeeId={setEditingEmployeeId}
+                    onEmployeeSubmit={handleEmployeeSubmit}
+                    onEmployeeEdit={startEditEmployee}
+                    onEmployeeDelete={deleteEmployee}
+                    canManage={canManageEmployees}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/departments"
-            element={
-              <DepartmentsPage
-                departments={departmentRows}
-                employees={employeeRows}
-                departmentForm={departmentForm}
-                setDepartmentForm={setDepartmentForm}
-                editingDepartmentId={editingDepartmentId}
-                setEditingDepartmentId={setEditingDepartmentId}
-                onDepartmentSubmit={handleDepartmentSubmit}
-                onDepartmentDelete={deleteDepartment}
-                canManage={canManageDepartments}
-                assignForm={assignForm}
-                setAssignForm={setAssignForm}
-                onAssignDepartment={assignDepartment}
+              <Route
+                path="/departments"
+                element={
+                  <DepartmentsPage
+                    departments={departmentRows}
+                    employees={employeeRows}
+                    departmentForm={departmentForm}
+                    setDepartmentForm={setDepartmentForm}
+                    editingDepartmentId={editingDepartmentId}
+                    setEditingDepartmentId={setEditingDepartmentId}
+                    onDepartmentSubmit={handleDepartmentSubmit}
+                    onDepartmentDelete={deleteDepartment}
+                    canManage={canManageDepartments}
+                    assignForm={assignForm}
+                    setAssignForm={setAssignForm}
+                    onAssignDepartment={assignDepartment}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/attendance"
-            element={
-              <AttendancePage
-                employees={employeeRows}
-                attendance={attendanceRows}
-                attendanceLogs={attendanceLogs}
-                selectedMonth={selectedMonth}
-                attendanceLogForm={attendanceLogForm}
-                setAttendanceLogForm={setAttendanceLogForm}
-                onAttendanceLogSubmit={handleAttendanceLogSubmit}
-                canManage={canManageEmployees}
+              <Route
+                path="/attendance"
+                element={
+                  <AttendancePage
+                    currentUser={currentUser}
+                    employees={employeeRows}
+                    attendance={attendanceRows}
+                    departments={departmentRows}
+                    attendanceForm={attendanceForm}
+                    setAttendanceForm={setAttendanceForm}
+                    onAttendanceSubmit={handleAttendanceSubmit}
+                    selectedMonth={selectedMonth}
+                    canManage={canManageEmployees}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/salary"
-            element={
-              <SalaryPage
-                employees={employeeRows}
-                salaries={salaryRows}
-                setSalaries={setSalaryRows}
-                selectedMonth={selectedMonth}
-                salaryForm={salaryForm}
-                setSalaryForm={setSalaryForm}
-                editingSalaryId={editingSalaryId}
-                setEditingSalaryId={setEditingSalaryId}
-                onSalarySubmit={handleSalarySubmit}
-                onSalaryDelete={handleSalaryDelete}
-                onAutoGeneratePayroll={autoGeneratePayroll}
-                employeeMap={employeeMap}
-                canManage={canManagePayroll}
-                attendanceData={attendanceRows}
+
+              <Route
+                path="/salary"
+                element={
+                  <SalaryPage
+                    currentUser={currentUser}
+                    salaries={salaryRows}
+                    employees={enrichedEmployees}
+                    departments={departmentRows}
+                    salaryForm={salaryForm}
+                    setSalaryForm={setSalaryForm}
+                    showSalaryForm={showSalaryForm}
+                    setShowSalaryForm={setShowSalaryForm}
+                    onSalarySubmit={handleSalarySubmit}
+                    onSalaryDelete={handleSalaryDelete}
+                    onAutoGeneratePayroll={autoGeneratePayroll}
+                    selectedMonth={selectedMonth}
+                    canManage={canManagePayroll}
+                    editingSalaryId={editingSalaryId}
+                    setEditingSalaryId={setEditingSalaryId}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/contracts"
-            element={
-              <ContractsPage
-                contracts={contractRows}
-                setContracts={setContractRows}
-                employees={employeeRows}
-                contractForm={contractForm}
-                setContractForm={setContractForm}
-                editingContractId={editingContractId}
-                setEditingContractId={setEditingContractId}
-                onContractSubmit={handleContractSubmit}
-                onContractDelete={handleContractDelete}
-                computeContractStatus={computeContractStatus}
-                employeeMap={employeeMap}
-                canManage={canManageEmployees}
+
+              <Route
+                path="/accounts"
+                element={
+                  <AccountsPage
+                    accounts={accounts}
+                    employees={employeeRows}
+                    resetRequests={resetRequests}
+                    canManage={canManageAccounts}
+                    onResetPassword={handleResetPassword}
+                    onDeleteAccount={handleAccountDelete}
+                    onCreateAccount={handleCreateAccount}
+                    onAssignAccount={handleAssignAccount}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/accounts"
-            element={
-              <AccountsPage
-                accounts={accounts}
-                setAccounts={setAccounts}
-              employees={employeeRows}
-              onAssignAccount={handleAssignAccount}
-                canManage={canManageAccounts}
+              <Route
+                path="/reports"
+                element={
+                  <ReportsPage
+                    employees={enrichedEmployees}
+                    departments={departmentRows}
+                    salaries={salaryRows}
+                    attendance={attendanceRows}
+                    onExportExcel={exportPayrollExcel}
+                    onExportPdf={exportPayrollPdf}
+                    selectedMonth={selectedMonth}
+                  />
+                }
               />
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </MainLayout>
-    </BrowserRouter>
+              <Route
+                path="/alerts"
+                element={
+                  <AlertsPage alerts={alerts} employees={employeeRows} />
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <ProfilePage 
+                    currentUser={currentUser} 
+                    onLogout={handleLogout} 
+                    enrichedEmployees={enrichedEmployees}
+                  />
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </MainLayout>
+        ) : (
+          <Routes>
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        )}
+      </BrowserRouter>
+      {notification && (
+        <Toast 
+          message={notification.message} 
+          type={notification.type} 
+          onClose={() => setNotification(null)} 
+        />
+      )}
+      <ConfirmModal
+        show={confirmConfig.show}
+        title={confirmConfig.title}
+        message={confirmConfig.message}
+        onConfirm={confirmConfig.onConfirm}
+        onCancel={() => setConfirmConfig({ ...confirmConfig, show: false })}
+      />
+    </div>
   );
 }
+
+
+
 
 export default App;

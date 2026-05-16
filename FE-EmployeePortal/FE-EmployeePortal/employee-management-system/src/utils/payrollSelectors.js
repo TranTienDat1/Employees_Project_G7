@@ -1,9 +1,6 @@
 export const monthLabel = (value) => {
   const date = new Date(value);
-  return date.toLocaleDateString("en-GB", {
-    month: "short",
-    year: "numeric",
-  });
+  return `Month ${date.getMonth() + 1}, ${date.getFullYear()}`;
 };
 
 export const formatCurrency = (value) =>

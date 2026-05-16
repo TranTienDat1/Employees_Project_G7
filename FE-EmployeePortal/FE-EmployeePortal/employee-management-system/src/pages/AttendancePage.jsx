@@ -1,28 +1,36 @@
+import { useState } from "react";
 import DataTable from "../components/DataTable";
 import { BarChart, PieChart } from "../components/Charts";
 import { monthLabel } from "../utils/payrollSelectors";
 import "./page-common.css";
 
 function AttendancePage({
+  currentUser,
   employees,
   attendance,
-  attendanceLogs,
-  attendanceLogForm,
-  setAttendanceLogForm,
+  attendanceForm,
+  setAttendanceForm,
   selectedMonth,
-  onAttendanceLogSubmit,
+  onAttendanceSubmit,
   departments,
   canManage,
 }) {
+  const [activeTab, setActiveTab] = useState("list");
+  const isEmployee = currentUser?.RoleName === "Employee";
+
   const enrichedEmployees = employees.map((emp) => ({
     ...emp,
     id: emp.EmployeeID,
   }));
 
-  const attendanceByMonth = attendance
-    .filter((item) => item.AttendanceMonth === selectedMonth)
+  const myAttendance = isEmployee
+    ? attendance.filter((a) => String(a.EmployeeID) === String(currentUser.EmployeeID))
+    : attendance;
+
+  const attendanceByMonth = myAttendance
+    .filter((item) => item.AttendanceMonth?.slice(0, 7) === selectedMonth.slice(0, 7))
     .map((item) => {
-      const emp = employees.find((e) => e.EmployeeID === item.EmployeeID);
+      const emp = employees.find((e) => String(e.EmployeeID) === String(item.EmployeeID));
       return {
         ...item,
         FullName: emp?.FullName ?? "N/A",
@@ -56,125 +64,181 @@ function AttendancePage({
     return { label: department.DepartmentName, value: rate };
   });
 
-  const logsFilteredByMonth = attendanceLogs
-    .filter((item) => item.AttendanceMonth === selectedMonth)
-    .map((item) => {
-      const emp = employees.find((e) => e.EmployeeID === item.EmployeeID);
-      return {
-        ...item,
-        FullName: emp?.FullName ?? "N/A",
-      };
-    });
+  // Extract Year and Month from the form state to calculate the correct max days
+  const formYear = parseInt((attendanceForm.AttendanceMonth || "").substring(0, 4)) || new Date().getFullYear();
+  const formMonth = parseInt((attendanceForm.AttendanceMonth || "").substring(5, 7)) || new Date().getMonth() + 1;
+  const maxDaysInMonth = new Date(formYear, formMonth, 0).getDate();
 
   const attendanceColumns = [
-    { key: "AttendanceID", label: "ID" },
+    { key: "EmployeeID", label: "ID" },
     { key: "FullName", label: "Employee" },
     { key: "WorkDays", label: "Work Days" },
     { key: "AbsentDays", label: "Absent Days" },
     { key: "LeaveDays", label: "Leave Days" },
   ];
 
-  const logsColumns = [
-    { key: "LogID", label: "ID" },
-    { key: "FullName", label: "Employee" },
-    { key: "WorkDate", label: "Date" },
-    { key: "CheckIn", label: "Check-in" },
-    { key: "CheckOut", label: "Check-out" },
-    { key: "WorkHours", label: "Hours" },
-  ];
+
 
   return (
     <div className="generic-page">
       <div className="page-header">
-        <h1>Attendance Management</h1>
-        <p style={{ margin: "0.5rem 0 0", color: "#7c6547" }}>
-          Month: {monthLabel(selectedMonth)}
-        </p>
+        <h1>{isEmployee ? "My Attendance" : "Attendance Management"}</h1>
+        <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
+          <p style={{ margin: "0", color: "#7c6547" }}>
+            Month: {monthLabel(selectedMonth)}
+          </p>
+          {!isEmployee && (
+            <div className="tab-switcher" style={{ display: "flex", gap: "0.5rem", background: "#f0f0f0", padding: "0.25rem", borderRadius: "8px" }}>
+              <button 
+                onClick={() => setActiveTab("list")} 
+                style={{ padding: "0.5rem 1rem", border: "none", borderRadius: "6px", cursor: "pointer", background: activeTab === "list" ? "#fff" : "transparent", fontWeight: activeTab === "list" ? "bold" : "normal", boxShadow: activeTab === "list" ? "0 1px 3px rgba(0,0,0,0.1)" : "none" }}
+              >
+                Input & List
+              </button>
+              <button 
+                onClick={() => setActiveTab("analytics")} 
+                style={{ padding: "0.5rem 1rem", border: "none", borderRadius: "6px", cursor: "pointer", background: activeTab === "analytics" ? "#fff" : "transparent", fontWeight: activeTab === "analytics" ? "bold" : "normal", boxShadow: activeTab === "analytics" ? "0 1px 3px rgba(0,0,0,0.1)" : "none" }}
+              >
+                Analytics & Reports
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="page-content">
-        <div className="form-section">
-          <h2 className="form-title">Record Check-in / Check-out</h2>
-          <form className="form-grid" onSubmit={onAttendanceLogSubmit}>
-            <select
-              value={attendanceLogForm.EmployeeID}
-              onChange={(event) =>
-                setAttendanceLogForm((prev) => ({
-                  ...prev,
-                  EmployeeID: Number(event.target.value),
-                }))
-              }
-              disabled={!canManage}
-            >
-              {enrichedEmployees.map((item) => (
-                <option key={item.EmployeeID} value={item.EmployeeID}>
-                  {item.FullName}
-                </option>
-              ))}
-            </select>
-            <input
-              type="date"
-              value={attendanceLogForm.date}
-              onChange={(event) =>
-                setAttendanceLogForm((prev) => ({
-                  ...prev,
-                  date: event.target.value,
-                }))
-              }
-              disabled={!canManage}
-            />
-            <input
-              type="time"
-              value={attendanceLogForm.checkIn}
-              onChange={(event) =>
-                setAttendanceLogForm((prev) => ({
-                  ...prev,
-                  checkIn: event.target.value,
-                }))
-              }
-              disabled={!canManage}
-            />
-            <input
-              type="time"
-              value={attendanceLogForm.checkOut}
-              onChange={(event) =>
-                setAttendanceLogForm((prev) => ({
-                  ...prev,
-                  checkOut: event.target.value,
-                }))
-              }
-              disabled={!canManage}
-            />
-            <button type="submit" className="btn-submit" disabled={!canManage}>
-              Record
-            </button>
-          </form>
-        </div>
+        {(activeTab === "list" || isEmployee) && (
+          <>
+            {!isEmployee && (
+              <div className="form-section">
 
-        <div className="table-section">
-          <h2 className="form-title">Attendance Summary</h2>
-          <div className="split-grid">
-            <PieChart
-              data={[
-                { label: "Work", value: totals.WorkDays },
-                { label: "Leave", value: totals.LeaveDays },
-                { label: "Absent", value: totals.AbsentDays },
-              ]}
-            />
-            <BarChart data={departmentRate} />
-          </div>
-          <DataTable columns={attendanceColumns} rows={attendanceByMonth} />
-        </div>
+                <h2 className="form-title">Record Monthly Attendance</h2>
+                <form className="form-grid" onSubmit={onAttendanceSubmit}>
+                  <select
+                    value={attendanceForm.EmployeeID || ""}
+                    onChange={(event) =>
+                      setAttendanceForm((prev) => ({
+                        ...prev,
+                        EmployeeID: Number(event.target.value),
+                      }))
+                    }
+                    disabled={!canManage}
+                  >
+                    <option value="" disabled>Select Employee</option>
+                    {enrichedEmployees.map((item) => (
+                      <option key={item.EmployeeID} value={item.EmployeeID}>
+                        {item.FullName}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="month"
+                    value={attendanceForm.AttendanceMonth || ""}
+                    onChange={(event) =>
+                      setAttendanceForm((prev) => ({
+                        ...prev,
+                        AttendanceMonth: event.target.value,
+                      }))
+                    }
+                    disabled={!canManage}
+                    required
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max={maxDaysInMonth}
+                    placeholder="Work Days"
+                    value={attendanceForm.WorkDays || ""}
+                    onChange={(event) =>
+                      setAttendanceForm((prev) => ({
+                        ...prev,
+                        WorkDays: event.target.value,
+                      }))
+                    }
+                    disabled={!canManage}
+                    required
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max={maxDaysInMonth}
+                    placeholder="Leave Days"
+                    value={attendanceForm.LeaveDays || ""}
+                    onChange={(event) =>
+                      setAttendanceForm((prev) => ({
+                        ...prev,
+                        LeaveDays: event.target.value,
+                      }))
+                    }
+                    disabled={!canManage}
+                    required
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max={maxDaysInMonth}
+                    placeholder="Absent Days"
+                    value={attendanceForm.AbsentDays || ""}
+                    onChange={(event) =>
+                      setAttendanceForm((prev) => ({
+                        ...prev,
+                        AbsentDays: event.target.value,
+                      }))
+                    }
+                    disabled={!canManage}
+                    required
+                  />
+                  <button type="submit" className="btn-submit" disabled={!canManage}>
+                    Record
+                  </button>
+                </form>
+              </div>
+            )}
 
-        <div className="table-section">
-          <h2 className="form-title">Top Leave / Absence</h2>
-          <BarChart data={topLeave} />
-        </div>
+            <div className="table-section">
+              <h2 className="form-title">{isEmployee ? "My Attendance History" : "Attendance List"}</h2>
+              <DataTable columns={attendanceColumns} rows={attendanceByMonth} />
+            </div>
 
-        <div className="table-section">
-          <h2 className="form-title">Detailed History</h2>
-          <DataTable columns={logsColumns} rows={logsFilteredByMonth} />
-        </div>
+            {isEmployee && (
+              <div className="table-section">
+                <h2 className="form-title">Personal Summary</h2>
+                <div style={{ maxWidth: "400px", margin: "0 auto" }}>
+                  <PieChart
+                    data={[
+                      { label: "Working", value: totals.WorkDays },
+                      { label: "On Leave", value: totals.LeaveDays },
+                      { label: "Absent", value: totals.AbsentDays },
+                    ]}
+                  />
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {activeTab === "analytics" && !isEmployee && (
+          <>
+            <div className="table-section">
+              <h2 className="form-title">Attendance Summary</h2>
+              <div className="split-grid">
+                <PieChart
+                  data={[
+                    { label: "Working", value: totals.WorkDays },
+                    { label: "On Leave", value: totals.LeaveDays },
+                    { label: "Absent", value: totals.AbsentDays },
+                  ]}
+                />
+                <BarChart data={departmentRate} />
+              </div>
+            </div>
+
+            <div className="table-section">
+              <h2 className="form-title">Top Leave / Absence</h2>
+              <BarChart data={topLeave} />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

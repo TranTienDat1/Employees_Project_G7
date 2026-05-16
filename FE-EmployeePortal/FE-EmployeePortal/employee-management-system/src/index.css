@@ -4,8 +4,24 @@
   font-family: "Be Vietnam Pro", sans-serif;
   line-height: 1.5;
   font-weight: 400;
-  color: #241c12;
-  background-color: #efe7db;
+  
+  /* Modern Premium Palette */
+  --primary: #3f321f;
+  --primary-light: #5f4a31;
+  --accent: #d4441f;
+  --bg-main: #efe7db;
+  --bg-card: rgba(255, 255, 255, 0.85);
+  --bg-input: #fffcf8;
+  --border-light: rgba(121, 85, 47, 0.25);
+  --border-strong: rgba(121, 85, 47, 0.45);
+  --glass: rgba(255, 255, 255, 0.7);
+  --text-main: #241c12;
+  --text-muted: #7c6547;
+  --shadow-soft: 0 8px 30px rgba(121, 85, 47, 0.08);
+  --shadow-hover: 0 12px 40px rgba(121, 85, 47, 0.15);
+
+  color: var(--text-main);
+  background-color: var(--bg-main);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

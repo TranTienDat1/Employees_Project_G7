@@ -1,9 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { BarChart } from "../components/Charts";
 import DataTable from "../components/DataTable";
+import { fetchEmployeeAttendance } from "../api/payrollApi";
 import "./EmployeesPage.css";
 
 function EmployeesPage({
+  currentUser,
   employees,
   departments,
   positions,
@@ -20,6 +22,16 @@ function EmployeesPage({
   attendance,
   canManage,
 }) {
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [viewingEmployee, setViewingEmployee] = useState(null);
+  const [attendanceHistory, setAttendanceHistory] = useState([]);
+
+  useEffect(() => {
+    if (editingEmployeeId) {
+      setShowEditModal(true);
+    }
+  }, [editingEmployeeId]);
+
   const enrichedEmployees = useMemo(() => {
     const departmentMap = new Map(
       departments.map((item) => [item.DepartmentID, item.DepartmentName]),
@@ -74,6 +86,11 @@ function EmployeesPage({
     { key: "PositionName", label: "Position" },
     { key: "Status", label: "Status" },
     {
+      key: "DividendAmount",
+      label: "Dividend",
+      render: (row) => (row.DividendAmount ? String(row.DividendAmount).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " ₫" : "0 ₫")
+    },
+    {
       key: "actions",
       label: "Actions",
       render: (row) => (
@@ -81,7 +98,15 @@ function EmployeesPage({
           <div className="action-buttons">
             <button
               type="button"
-              onClick={() => window.alert(employeeDetail(row, salaries, attendance))}
+              onClick={async () => {
+                try {
+                  const history = await fetchEmployeeAttendance(row.EmployeeID);
+                  setAttendanceHistory(history || []);
+                  setViewingEmployee(row);
+                } catch (err) {
+                  window.alert("Could not load attendance information.");
+                }
+              }}
               className="btn-edit"
             >
               View
@@ -89,8 +114,17 @@ function EmployeesPage({
             <button
               type="button"
               onClick={() => {
-                onEmployeeEdit(row);
                 setEditingEmployeeId(row.EmployeeID);
+                setEmployeeForm({
+                  FullName: row.FullName,
+                  DepartmentID: row.DepartmentID,
+                  PositionID: row.PositionID,
+                  Status: row.Status,
+                  Gender: row.Gender || "",
+                  PhoneNumber: row.PhoneNumber || "",
+                  DividendAmount: row.DividendAmount || 0
+                });
+                setShowEditModal(true);
               }}
               disabled={!canManage}
               className="btn-edit"
@@ -114,90 +148,227 @@ function EmployeesPage({
   return (
     <div className="employees-page">
       <div className="page-header">
-        <h1>Employee Management</h1>
+        <h1>{currentUser?.RoleName === "Payroll Manager" ? "Employee Catalog (View Only)" : "Employee Management"}</h1>
+        {canManage && (
+          <button
+            className="btn-submit"
+            onClick={() => {
+              setEditingEmployeeId(null);
+              setEmployeeForm({
+                FullName: "",
+                DepartmentID: departments[0]?.DepartmentID || "",
+                PositionID: positions[0]?.PositionID || "",
+                Status: "Working",
+                Gender: "",
+                PhoneNumber: "",
+                DividendAmount: 0
+              });
+              setShowEditModal(true);
+            }}
+          >
+            + Add Employee
+          </button>
+        )}
       </div>
 
       <div className="page-content">
-        <div className="form-section">
-          <h2 className="form-title">
-            {editingEmployeeId ? "Update Employee" : "Add New Employee"}
-          </h2>
-          <form className="form-grid" onSubmit={onEmployeeSubmit}>
-            <div>
-              <label>Full Name</label>
-              <input
-                placeholder="Enter full name"
-                value={employeeForm.FullName}
-                onChange={(event) =>
-                  setEmployeeForm((prev) => ({
-                    ...prev,
-                    FullName: event.target.value,
-                  }))
-                }
-                disabled={!canManage}
-              />
+        {/* Edit Modal */}
+        {showEditModal && (
+          <div className="modal-overlay">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h2>{editingEmployeeId ? "Update Employee" : "Add New Employee"}</h2>
+                <button className="btn-close" onClick={() => setShowEditModal(false)}>×</button>
+              </div>
+              <form onSubmit={(e) => {
+                onEmployeeSubmit(e);
+                setShowEditModal(false);
+              }}>
+                <div className="modal-body">
+                  <div className="form-grid">
+                    <div>
+                      <label>Full Name</label>
+                      <input
+                        placeholder="Enter full name"
+                        value={employeeForm.FullName}
+                        onChange={(event) =>
+                          setEmployeeForm((prev) => ({
+                            ...prev,
+                            FullName: event.target.value,
+                          }))
+                        }
+                        onFocus={(e) => e.target.select()}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label>Department</label>
+                      <select
+                        value={employeeForm.DepartmentID}
+                        onChange={(event) =>
+                          setEmployeeForm((prev) => ({
+                            ...prev,
+                            DepartmentID: Number(event.target.value),
+                          }))
+                        }
+                      >
+                        {departments.map((item) => (
+                          <option key={item.DepartmentID} value={item.DepartmentID}>
+                            {item.DepartmentName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label>Position</label>
+                      <select
+                        value={employeeForm.PositionID}
+                        onChange={(event) =>
+                          setEmployeeForm((prev) => ({
+                            ...prev,
+                            PositionID: Number(event.target.value),
+                          }))
+                        }
+                      >
+                        {positions.map((item) => (
+                          <option key={item.PositionID} value={item.PositionID}>
+                            {item.PositionName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label>Status</label>
+                      <select
+                        value={employeeForm.Status}
+                        onChange={(event) =>
+                          setEmployeeForm((prev) => ({
+                            ...prev,
+                            Status: event.target.value,
+                          }))
+                        }
+                      >
+                        <option value="Working">Working</option>
+                        <option value="On Leave">On Leave</option>
+                        <option value="Probation">Probation</option>
+                        <option value="Intern">Intern</option>
+                        <option value="Resigned">Resigned</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label>Gender</label>
+                      <select
+                        value={employeeForm.Gender || ""}
+                        onChange={(event) =>
+                          setEmployeeForm((prev) => ({
+                            ...prev,
+                            Gender: event.target.value,
+                          }))
+                        }
+                      >
+                        <option value="" disabled>Select gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label>Phone Number</label>
+                      <input
+                        placeholder="Enter phone number"
+                        value={employeeForm.PhoneNumber || ""}
+                        onChange={(event) =>
+                          setEmployeeForm((prev) => ({
+                            ...prev,
+                            PhoneNumber: event.target.value,
+                          }))
+                        }
+                        onFocus={(e) => e.target.select()}
+                      />
+                    </div>
+                    <div>
+                      <label>Dividend Amount</label>
+                      <input
+                        type="number"
+                        placeholder="Enter dividend amount"
+                        value={employeeForm.DividendAmount === 0 ? "" : employeeForm.DividendAmount}
+                        onChange={(event) =>
+                          setEmployeeForm((prev) => ({
+                            ...prev,
+                            DividendAmount: event.target.value === "" ? 0 : Number(event.target.value),
+                          }))
+                        }
+                        onFocus={(e) => e.target.select()}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button type="button" className="btn-edit" onClick={() => setShowEditModal(false)}>Cancel</button>
+                  <button type="submit" className="btn-submit">
+                    {editingEmployeeId ? "Save Changes" : "Save Employee"}
+                  </button>
+                </div>
+              </form>
             </div>
-            <div>
-              <label>Department</label>
-              <select
-                value={employeeForm.DepartmentID}
-                onChange={(event) =>
-                  setEmployeeForm((prev) => ({
-                    ...prev,
-                    DepartmentID: Number(event.target.value),
-                  }))
-                }
-                disabled={!canManage}
-              >
-                {departments.map((item) => (
-                  <option key={item.DepartmentID} value={item.DepartmentID}>
-                    {item.DepartmentName}
-                  </option>
-                ))}
-              </select>
+          </div>
+        )}
+
+        {/* View Modal */}
+        {viewingEmployee && (
+          <div className="modal-overlay">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h2>Employee Details</h2>
+                <button className="btn-close" onClick={() => setViewingEmployee(null)}>×</button>
+              </div>
+              <div className="modal-body">
+                <div className="info-grid">
+                  <span className="info-label">ID:</span>
+                  <span className="info-value">{viewingEmployee.EmployeeID}</span>
+                  
+                  <span className="info-label">Full Name:</span>
+                  <span className="info-value">{viewingEmployee.FullName}</span>
+                  
+                  <span className="info-label">Department:</span>
+                  <span className="info-value">{viewingEmployee.DepartmentName}</span>
+                  
+                  <span className="info-label">Position:</span>
+                  <span className="info-value">{viewingEmployee.PositionName}</span>
+                  
+                  <span className="info-label">Status:</span>
+                  <span className="info-value">{viewingEmployee.Status}</span>
+
+                  <span className="info-label">Gender:</span>
+                  <span className="info-value">{viewingEmployee.Gender || "N/A"}</span>
+
+                  <span className="info-label">Phone:</span>
+                  <span className="info-value">{viewingEmployee.PhoneNumber || "N/A"}</span>
+
+                  <span className="info-label">Dividend:</span>
+                  <span className="info-value">{viewingEmployee.DividendAmount ? String(viewingEmployee.DividendAmount).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " ₫" : "0 ₫"}</span>
+                </div>
+
+                <div className="attendance-summary-box">
+                  <h3>Attendance Summary</h3>
+                  {attendanceHistory.length > 0 ? (
+                    attendanceHistory.map((h, i) => (
+                      <div key={i} className="attendance-item">
+                        <span>{h.AttendanceMonth}</span>
+                        <span>Work: {h.WorkDays} | Leave: {h.LeaveDays} | Absent: {h.AbsentDays}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <p style={{ fontSize: '0.85rem', color: '#7c6547', margin: 0 }}>No attendance history yet.</p>
+                  )}
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button className="btn-submit" onClick={() => setViewingEmployee(null)}>Close</button>
+              </div>
             </div>
-            <div>
-              <label>Position</label>
-              <select
-                value={employeeForm.PositionID}
-                onChange={(event) =>
-                  setEmployeeForm((prev) => ({
-                    ...prev,
-                    PositionID: Number(event.target.value),
-                  }))
-                }
-                disabled={!canManage}
-              >
-                {positions.map((item) => (
-                  <option key={item.PositionID} value={item.PositionID}>
-                    {item.PositionName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label>Status</label>
-              <select
-                value={employeeForm.Status}
-                onChange={(event) =>
-                  setEmployeeForm((prev) => ({
-                    ...prev,
-                    Status: event.target.value,
-                  }))
-                }
-                disabled={!canManage}
-              >
-                <option>Active</option>
-                <option>On Leave</option>
-                <option>Probation</option>
-                <option>Intern</option>
-              </select>
-            </div>
-            <button type="submit" className="btn-submit" disabled={!canManage}>
-              {editingEmployeeId ? "Update" : "Add"}
-            </button>
-          </form>
-        </div>
+          </div>
+        )}
 
         <div className="search-section">
           <h2 className="form-title">Search</h2>
@@ -249,7 +420,7 @@ function EmployeesPage({
         </div>
 
         <div className="table-section">
-          <h2 className="form-title">Department Distribution</h2>
+          <h2 className="form-title">Personnel Distribution by Department</h2>
           <BarChart data={departmentDistribution} />
         </div>
 
@@ -259,23 +430,6 @@ function EmployeesPage({
       </div>
     </div>
   );
-}
-
-function employeeDetail(employee, salaries = [], attendance = []) {
-  const latestSalary = [...salaries]
-    .filter((item) => item.EmployeeID === employee.EmployeeID)
-    .sort((a, b) => String(b.SalaryMonth).localeCompare(String(a.SalaryMonth)))[0];
-  const latestAttendance = [...attendance]
-    .filter((item) => item.EmployeeID === employee.EmployeeID)
-    .sort((a, b) => String(b.AttendanceMonth).localeCompare(String(a.AttendanceMonth)))[0];
-  return [
-    `Employee: ${employee.FullName}`,
-    `Department: ${employee.DepartmentName}`,
-    `Position: ${employee.PositionName}`,
-    `Status: ${employee.Status}`,
-    `Latest salary: ${latestSalary?.NetSalary ?? "N/A"}`,
-    `Attendance: ${latestAttendance ? `${latestAttendance.WorkDays} work, ${latestAttendance.LeaveDays} leave, ${latestAttendance.AbsentDays} absent` : "N/A"}`,
-  ].join("\n");
 }
 
 export default EmployeesPage;

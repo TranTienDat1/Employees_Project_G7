@@ -1,194 +1,207 @@
 .dashboard-page {
-  width: 100%;
+  padding: 1rem;
+  max-width: 1400px;
+  margin: 0 auto;
 }
 
-.page-header {
+.corporate-tabs {
+  display: flex;
+  gap: 2.5rem;
   margin-bottom: 2rem;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0 0.5rem;
 }
 
-.page-header h1 {
-  margin: 0 0 0.5rem;
-  color: #272018;
-  font-size: 2rem;
-}
-
-.month-label {
-  margin: 0;
-  color: #7c6547;
+.tab-btn {
+  background: none;
+  border: none;
+  padding: 0.75rem 0;
   font-size: 0.95rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tab-btn:hover {
+  color: var(--primary);
+}
+
+.tab-btn.active {
+  color: var(--primary);
+}
+
+.tab-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--primary);
+  border-radius: 3px 3px 0 0;
 }
 
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.2rem;
-  margin-bottom: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2.5rem;
 }
 
 .metric-card {
-  background: #fff;
-  border: 1px solid #e0cdb8;
-  border-radius: 14px;
+  background: white;
   padding: 1.5rem;
+  border-radius: 16px;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  box-shadow: 0 4px 12px rgba(121, 85, 47, 0.08);
-  transition: all 0.2s;
+  gap: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  border: 1px solid #f1f5f9;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .metric-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(121, 85, 47, 0.12);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
 }
 
-.metric-content {
-  flex: 1;
+.metric-icon {
+  font-size: 1.8rem;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.metric-card.blue .metric-icon { background: #eff6ff; }
+.metric-card.green .metric-icon { background: #f0fdf4; }
+.metric-card.orange .metric-icon { background: #fff7ed; }
+.metric-card.red .metric-icon { background: #fef2f2; }
+
+.metric-data {
+  display: flex;
+  flex-direction: column;
 }
 
 .metric-label {
-  margin: 0;
-  color: #7c6547;
   font-size: 0.85rem;
+  color: #64748b;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  margin-bottom: 2px;
 }
 
 .metric-value {
-  margin: 0.3rem 0 0;
-  color: #2d2318;
-  font-size: 1.3rem;
-  font-weight: 700;
-}
-
-.dashboard-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1.5rem;
-}
-
-.dashboard-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #1e293b;
 }
 
 .chart-grid {
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
 }
 
-.wide-section {
+.chart-card {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 16px;
+  border: 1px solid #f1f5f9;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.chart-card.full-width {
   grid-column: 1 / -1;
 }
 
-.dashboard-section {
-  background: #fff;
-  border: 1px solid #e5d8c4;
-  border-radius: 14px;
+.chart-card h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 1.5rem;
+}
+
+.data-section {
+  background: white;
   padding: 1.5rem;
+  border-radius: 16px;
+  border: 1px solid #f1f5f9;
 }
 
-.section-title {
-  margin: 0 0 1rem;
-  color: #3f321f;
-  font-size: 1.1rem;
-}
-
-.department-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.department-item {
+.section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.75rem 0.9rem;
-  background: #fffcf8;
-  border: 1px solid #ecdcc6;
-  border-radius: 10px;
-  color: #4e3e2c;
+  margin-bottom: 1.5rem;
 }
 
-.dept-name {
-  font-weight: 500;
+.clean-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
-.dept-count {
-  background: #fef0e3;
-  border-radius: 999px;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.85rem;
-  color: #d4441f;
-  font-weight: 600;
-}
-
-.export-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.8rem;
-}
-
-.export-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
+.clean-table th {
+  background: #f8fafc;
   padding: 1rem;
-  background: #fef0e3;
-  border: 1px solid #e5cdb2;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s;
-  color: #4e3e2c;
+  text-align: left;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.clean-table td {
+  padding: 1rem;
+  border-bottom: 1px solid #f8fafc;
+  color: #334155;
+  font-size: 0.9rem;
+}
+
+.clean-table tr:hover td {
+  background: #f8fafc;
+}
+
+.clean-table td.strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.status-badge {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
   font-weight: 600;
 }
 
-.export-btn:hover {
-  background: #fed7b8;
-  border-color: #d4a882;
+.status-badge.success {
+  background: #dcfce7;
+  color: #15803d;
 }
 
-.excel-btn {
-  background: #e8f5e9;
-  border-color: #81c784;
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out;
 }
 
-.excel-btn:hover {
-  background: #c8e6c9;
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.pdf-btn {
-  background: #ffebee;
-  border-color: #ef5350;
+.empty-msg {
+  text-align: center;
+  padding: 3rem;
+  color: #94a3b8;
+  font-style: italic;
 }
 
-.pdf-btn:hover {
-  background: #ffcdd2;
-}
-
-.btn-icon {
-  font-size: 1.8rem;
-}
-
-@media (max-width: 768px) {
-  .page-header h1 {
-    font-size: 1.5rem;
-  }
-
-  .metrics-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-
-  .metric-card {
-    padding: 1rem;
-  }
-
-  .export-buttons {
-    grid-template-columns: 1fr;
-  }
+.btn-secondary.sm {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8rem;
 }
