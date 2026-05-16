@@ -24,9 +24,11 @@ def get_current_user(
 
     payload = decode_access_token(credentials.credentials)
     user_id = int(payload.get("sub", 0))
-    user = AuthRepository().get_user_by_id(user_id)
-    if user is None:
+    user_dict = AuthRepository().get_user_by_id(user_id)
+    if user_dict is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User no longer active")
+    
+    user = CurrentUser(**user_dict)
     request.state.user = user
     return user
 

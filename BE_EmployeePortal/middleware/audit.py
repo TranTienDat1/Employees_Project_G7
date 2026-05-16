@@ -22,7 +22,7 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
             AuditRepository().write_log(
                 user_id=user_id,
                 action=request.method,
-                endpoint=str(request.url.path),
+                endpoint=request.url.path,
                 status=status_name,
                 ip=ip,
             )
@@ -41,11 +41,14 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
     def _user_id_from_request(request: Request) -> Optional[int]:
         user = getattr(request.state, "user", None)
         if user is not None:
-            return user.UserID
+            if isinstance(user, dict):
+                return user.get("UserID")
+            return getattr(user, "UserID", None)
         auth = request.headers.get("authorization", "")
         if auth.lower().startswith("bearer "):
             try:
-                return int(decode_access_token(auth.split(" ", 1)[1]).get("sub"))
+                sub = decode_access_token(auth.split(" ", 1)[1]).get("sub")
+                return int(sub) if sub is not None else None
             except Exception:
                 return None
         return None

@@ -9,6 +9,7 @@ class EmployeeBase(BaseModel):
     DepartmentID: int
     PositionID: int
     Status: str = Field(..., min_length=1, max_length=50)
+    DividendAmount: float = 0
 
 
 class EmployeeCreate(EmployeeBase):
@@ -30,6 +31,7 @@ class EmployeeUpdate(BaseModel):
     DepartmentID: Optional[int] = None
     PositionID: Optional[int] = None
     Status: Optional[str] = Field(default=None, min_length=1, max_length=50)
+    DividendAmount: Optional[float] = None
 
 
 class EmployeeResponse(EmployeeCreate):

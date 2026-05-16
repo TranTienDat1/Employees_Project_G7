@@ -40,6 +40,7 @@ class EmployeeService:
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Employee already exists")
 
             self.hr_repo.create_employee(sql_conn, employee)
+            self.hr_repo.upsert_dividend(sql_conn, employee.EmployeeID, employee.DividendAmount)
             self.payroll_repo.upsert_employee_mirror(
                 mysql_conn,
                 EmployeePayrollMirror(
@@ -83,6 +84,7 @@ class EmployeeService:
             DepartmentID=payload["DepartmentID"],
             PositionID=payload["PositionID"],
             Status=payload.get("Status") or "Active",
+            DividendAmount=payload.get("DividendAmount") or 0,
         )
         return self.create_employee(employee)
 
@@ -100,6 +102,8 @@ class EmployeeService:
             self._validate_master_refs(sql_conn, department_id, position_id)
 
             self.hr_repo.update_employee(sql_conn, employee_id, employee)
+            if "DividendAmount" in values:
+                self.hr_repo.upsert_dividend(sql_conn, employee_id, values["DividendAmount"])
             updated = {**existing, **values}
             self.payroll_repo.upsert_employee_mirror(mysql_conn, self.hr_repo.mirror_from_employee(updated))
             sql_conn.commit()

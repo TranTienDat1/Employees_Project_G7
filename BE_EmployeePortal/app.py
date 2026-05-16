@@ -1,10 +1,16 @@
 from fastapi import FastAPI
+from contextlib import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
 from config.auth_connection import init_auth_db
 from middleware.audit import AuditLogMiddleware
 from routes import alerts, attendance, auth, bootstrap, departments, employees, payroll, positions, reports, salaries
 
-app = FastAPI(title="Employee Management API")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_auth_db()
+    yield
+
+app = FastAPI(title="Employee Management API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -16,10 +22,6 @@ app.add_middleware(
 
 app.add_middleware(AuditLogMiddleware)
 
-
-@app.on_event("startup")
-def startup():
-    init_auth_db()
 
 
 @app.get("/")

@@ -15,25 +15,44 @@ class PayrollRepository:
         )
         return [self._salary_row(row) for row in cursor.fetchall()]
 
-    def create_salary(self, conn, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def upsert_salary(self, conn, payload: Dict[str, Any]) -> Dict[str, Any]:
         net_salary = float(payload["BaseSalary"]) + float(payload.get("Bonus", 0)) - float(payload.get("Deductions", 0))
         cursor = conn.cursor()
         cursor.execute(
-            """
-            INSERT INTO salaries (EmployeeID, BaseSalary, Bonus, Deductions, NetSalary, SalaryMonth)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            (
-                payload["EmployeeID"],
-                payload["BaseSalary"],
-                payload.get("Bonus", 0),
-                payload.get("Deductions", 0),
-                net_salary,
-                payload["SalaryMonth"],
-            ),
+            "SELECT SalaryID FROM salaries WHERE EmployeeID = %s AND SalaryMonth = %s",
+            (payload["EmployeeID"], payload["SalaryMonth"]),
         )
-        salary_id = cursor.lastrowid
+        existing = cursor.fetchone()
+        if existing:
+            salary_id = existing[0]
+            cursor.execute(
+                """
+                UPDATE salaries
+                SET BaseSalary = %s, Bonus = %s, Deductions = %s, NetSalary = %s
+                WHERE SalaryID = %s
+                """,
+                (payload["BaseSalary"], payload.get("Bonus", 0), payload.get("Deductions", 0), net_salary, salary_id),
+            )
+        else:
+            cursor.execute(
+                """
+                INSERT INTO salaries (EmployeeID, BaseSalary, Bonus, Deductions, NetSalary, SalaryMonth)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    payload["EmployeeID"],
+                    payload["BaseSalary"],
+                    payload.get("Bonus", 0),
+                    payload.get("Deductions", 0),
+                    net_salary,
+                    payload["SalaryMonth"],
+                ),
+            )
+            salary_id = cursor.lastrowid
         return self.get_salary(conn, salary_id)
+
+    def create_salary(self, conn, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self.upsert_salary(conn, payload)
 
     def get_salary(self, conn, salary_id: int) -> Dict[str, Any]:
         cursor = conn.cursor()

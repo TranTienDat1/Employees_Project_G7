@@ -18,7 +18,7 @@ def payroll_report():
     return ReportService().payroll_report()
 
 
-@router.get("/attendance", dependencies=[Depends(require_roles("Payroll Manager"))])
+@router.get("/attendance", dependencies=[Depends(require_roles("Payroll Manager", "HR Manager"))])
 def attendance_report():
     conn = get_mysql_conn()
     try:
